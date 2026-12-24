@@ -1,0 +1,25 @@
+{
+  "name": "kampung-kode",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "python-files": "node scripts/copy-python.mjs",
+    "predev": "npm run python-files",
+    "dev": "vite",
+    "prebuild": "npm run python-files",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/jersey-15": "^5.3.1",
+    "pyodide": "^314.0.8",
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}
