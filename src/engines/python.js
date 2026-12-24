@@ -49,36 +49,7 @@ def _run(code, given, tests):
 _run
 `;
 const harness = new WeakMap();
-const call = (py, code, given, tests) => {
+export const callPython = py => async (code, given, tests) => {
   if (!harness.has(py)) harness.set(py, py.runPython(HARNESS));
   return JSON.parse(harness.get(py)(code, JSON.stringify(given), JSON.stringify(tests)));
 };
-const tidy = s => s.replace(/[ \t]+$/gm, '').trim();
-
-export function runPython(py, job, code) {
-  const r = call(py, code, job.runs?.[0].given ?? {}, []);
-  return { out: r.out, err: r.err };
-}
-
-export function checkPython(py, job, code) {
-  let out = '';
-  for (const [i, run] of (job.runs ?? []).entries()) {
-    const r = call(py, code, run.given ?? {}, []);
-    if (i === 0) out = r.out;
-    if (r.err) return { ok: false, out, err: r.err };
-    if (tidy(r.out) !== tidy(run.out)) {
-      const seen = tidy(r.out);
-      return { ok: false, out, why: i
-        ? `Works for the first values, but when ${Object.entries(run.given).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(' and ')} it should print:\n${run.out}\nYours printed:\n${seen || '(nothing)'}`
-        : seen ? `It should print:\n${run.out}\nYours printed:\n${seen}` : 'Nothing was printed. Use print( ) to show your answer.' };
-    }
-  }
-  if (job.tests) {
-    const r = call(py, code, {}, job.tests);
-    if (r.err) return { ok: false, out: r.out, err: r.err };
-    const bad = r.results.find(x => !x[1]);
-    if (bad) return { ok: false, out: r.out, passed: r.results.filter(x => x[1]).length, total: r.results.length, why: `${bad[0]}\nshould give ${bad[3]}\nbut gave ${bad[2]}` + (bad[2] === 'None' ? '\nDid the function forget to return?' : '') };
-    return { ok: true, out: r.out, passed: r.results.length, total: r.results.length };
-  }
-  return { ok: true, out };
-}

@@ -4,7 +4,7 @@ const pool = {};
 let next = 0;
 
 export function ask(kind, data) {
-  const p = pool[kind] ??= open(kind), id = ++next;
+  const id = ++next, p = kind === 'js' ? open(kind) : pool[kind] ??= open(kind); // player JavaScript could leave a mess behind, so every run gets its own worker
   return new Promise((ok, fail) => { p.wait.set(id, { ok, fail, timer: setTimeout(() => p.stop('The practice computer took too long to start. Check your connection and try again.'), START) }); p.worker.postMessage({ id, kind, data, base: new URL('./', document.baseURI).href }); });
 }
 function open(kind) {
@@ -15,6 +15,7 @@ function open(kind) {
     if (!w) return;
     if (m.started) { clearTimeout(w.timer); w.timer = setTimeout(() => stop('That ran for more than 5 seconds, so it was stopped. Is there a loop that never ends?'), LIMIT); return; }
     clearTimeout(w.timer); p.wait.delete(m.id);
+    if (kind === 'js') p.worker.terminate();
     if (m.error !== undefined) w.fail(new Error(m.error)); else w.ok(m.result);
   };
   p.worker.onerror = e => { e.preventDefault(); stop('The practice computer could not start. Check your connection and try again.'); };

@@ -1,7 +1,11 @@
 // The street. It only reads the game state and draws it: no rules in here.
-import { P, cat, disc, lamp, lantern, mural, palm, person, rect, sign, signWidth, thing, tree, vehicle } from './sprites.js';
+import { crops, friends } from '../game/content.js';
+import { lookOf, plotsOf } from '../game/rules.js';
+import { growing } from './items.js';
+import { pet, petNames } from './pets.js';
+import { P, disc, lamp, lantern, mural, palm, person, rect, sign, signWidth, thing, tree, vehicle } from './sprites.js';
 
-export const WIDTH = 1130;
+export const WIDTH = 1740;
 export const places = [
   { id: 'home', name: 'Home', x: 100, half: 52 },
   { id: 'food', name: 'Kopitiam Rosnah', x: 325, half: 50 },
@@ -9,7 +13,12 @@ export const places = [
   { id: 'shop', name: 'Kedai Serbaguna', x: 650, half: 48 },
   { id: 'cars', name: 'Uncle Lim Motor', x: 815, half: 56 },
   { id: 'houses', name: 'Rumah Agent', x: 980, half: 44 },
+  { id: 'butik', name: 'Butik Mei', x: 1125, half: 46 },
+  { id: 'arcade', name: 'Arked', x: 1290, half: 52 },
+  { id: 'garden', name: 'Your garden', x: 1480, half: 60 },
+  { id: 'lake', name: 'The lake', x: 1655, half: 58 },
 ];
+const LAMPS = [22, 250, 415, 585, 750, 925, 1040, 1230, 1412, 1545];
 const SKY = { morning: ['#6ec6e8', '#fbe3c0'], noon: ['#3fa4e0', '#c4ecf4'], sunset: ['#4b4aa0', '#ff9a62'], night: ['#12143a', '#3a3f7e'] };
 export const phaseOf = s => ['morning', 'morning', 'noon', 'noon', 'sunset', 'sunset'][s.dayJobs] ?? 'night';
 export const sky = phase => SKY[phase];
@@ -43,6 +52,19 @@ export const homeDraw = {
     win(c, x + 16, y - 62, 22, 16, lit); win(c, x + 60, y - 62, 22, 16, lit); rect(c, x + 14, y - 44, 26, 3, P.woodD); rect(c, x + 58, y - 44, 26, 3, P.woodD);
     door(c, x + 18, y, 24, P.blue); win(c, x + 56, y - 30, 28, 16, lit);
     for (let i = 0; i < 46; i += 4) rect(c, x + 48 + i, y - 12, 2, 12, P.ink); rect(c, x + 48, y - 10, 46, 1, P.ink); disc(c, x + 6, y - 5, 5, P.green); disc(c, x + 40, y - 3, 3, P.leaf);
+  },
+  treehouse(c, x, y, lit) {
+    for (let i = 0; i < 40; i++) rect(c, x + 43 - (i < 8 ? 8 - i : 0), y - i, 14 + (i < 8 ? (8 - i) * 2 : 0), 1, i % 5 ? P.woodD : P.wood); for (const [i, j, r] of [[14, 66, 13], [86, 66, 13], [28, 76, 12], [72, 76, 12], [50, 78, 11]]) disc(c, x + i, y - j, r, P.greenD);
+    rect(c, x + 12, y - 40, 76, 4, P.woodL); rect(c, x + 12, y - 36, 76, 2, P.woodD); rect(c, x + 26, y - 66, 48, 26, P.woodL); for (let i = 0; i < 26; i += 5) rect(c, x + 26, y - 66 + i, 48, 1, P.wood); roof(c, x + 26, y - 66, 48, 14, P.yellowD, P.wood, 5);
+    win(c, x + 32, y - 60, 12, 11, lit); door(c, x + 54, y - 40, 19, P.green); for (let i = 0; i < 24; i += 6) { rect(c, x + 12 + i / 2, y - 48, 1, 8, P.wood); rect(c, x + 77 + i / 2, y - 48, 1, 8, P.wood); } rect(c, x + 12, y - 48, 14, 1, P.wood); rect(c, x + 74, y - 48, 14, 1, P.wood);
+    rect(c, x + 66, y - 36, 1, 36, P.woodL); rect(c, x + 74, y - 36, 1, 36, P.woodL); for (let i = 3; i < 36; i += 5) rect(c, x + 66, y - i, 9, 1, P.woodL); for (const [i, j, r] of [[8, 58, 9], [92, 58, 9], [18, 72, 7], [82, 74, 8]]) { disc(c, x + i, y - j, r, P.green); disc(c, x + i - 2, y - j - 2, r - 4, P.leaf); }
+    rect(c, x + 24, y - 34, 1, 14, P.woodD); rect(c, x + 32, y - 34, 1, 14, P.woodD); rect(c, x + 23, y - 20, 11, 2, P.red);
+  },
+  castle(c, x, y, lit) {
+    const S = '#b9b4d4', D = '#8f89b3', brick = (a, b, w, h) => { rect(c, x + a, y - b, w, h, S); for (let j = 3; j < h; j += 6) for (let i = j / 3 % 2 * 4; i < w - 3; i += 9) rect(c, x + a + i, y - b + j, 4, 1, D); }, teeth = (a, b, w) => { for (let i = 0; i < w; i += 6) rect(c, x + a + i, y - b - 4, 4, 4, S); };
+    brick(14, 46, 72, 46); teeth(14, 46, 72); brick(30, 62, 40, 20); teeth(30, 62, 40); for (const a of [-4, 82]) { brick(a, 66, 22, 66); for (let i = 0; i < 14; i++) rect(c, x + a - 2 + i, y - 67 - i, 26 - i * 2, 1, i % 4 === 3 ? P.redD : P.red); win(c, x + a + 6, y - 54, 9, 12, lit); win(c, x + a + 6, y - 30, 9, 12, lit); }
+    rect(c, x + 49, y - 86, 1, 22, P.ink); rect(c, x + 50, y - 86, 13, 8, P.yellow); rect(c, x + 50, y - 82, 13, 2, P.red); win(c, x + 44, y - 60, 12, 10, lit);
+    disc(c, x + 50, y - 22, 10, P.woodD); rect(c, x + 40, y - 22, 21, 22, P.woodD); for (let i = 0; i < 20; i += 4) rect(c, x + 41 + i, y - 24, 1, 24, P.wood); rect(c, x + 48, y - 14, 4, 4, P.yellow); win(c, x + 22, y - 34, 10, 10, lit); win(c, x + 68, y - 34, 10, 10, lit); for (const k of [18, 26, 74, 82]) disc(c, x + k, y - 3, 4, k % 4 ? P.leaf : P.green);
   },
   bungalow(c, x, y, lit) {
     rect(c, x - 6, y - 52, 70, 52, P.white); rect(c, x + 58, y - 74, 48, 74, '#dfeaf2'); rect(c, x + 54, y - 80, 56, 6, P.ink); rect(c, x - 10, y - 57, 74, 6, P.ink);
@@ -80,14 +102,28 @@ function agent(c, x, y, lit) {
   door(c, x + 64, y, 26, P.green);
 }
 
-const folk = [
-  { look: { skin: 1, hair: 3, shirt: 2 }, from: 205, to: 290, say: 'Pak Mat: “Fed workers earn 10% more. Eat first!”' },
-  { look: { skin: 2, hair: 1, shirt: 5 }, from: 395, to: 440, say: 'Kavitha: “The job of the day pays double.”' },
-  { look: { skin: 0, hair: 0, shirt: 4 }, from: 560, to: 610, say: 'Wei Jie: “You need jobs in all four skills to be promoted.”' },
-  { look: { skin: 3, hair: 4, shirt: 3 }, from: 725, to: 765, say: 'Jonah: “Stuck? Your first hint is always free.”' },
-  { look: { skin: 1, hair: 2, shirt: 0 }, from: 900, to: 940, say: 'Aisyah: “Something new happens every game day. Go to sleep and see.”' },
-  { look: { skin: 2, hair: 0, shirt: 1 }, from: 1040, to: 1090, say: 'Arun: “I read the example twice. Then it made sense.”' },
-];
+function butik(c, x, y, lit) {
+  rect(c, x, y - 70, 86, 70, '#f6b7cf'); rect(c, x - 3, y - 74, 92, 5, '#c65c86'); board(c, 'BUTIK MEI', x + 43, y - 65, P.white, '#c0467e'); awning(c, x - 3, y - 50, 92, '#8d55c7', P.white);
+  rect(c, x + 5, y - 37, 50, 31, lit ? P.glow : P.glass); rect(c, x + 5, y - 6, 50, 6, '#c65c86'); person(c, { skin: 1, hair: 1, shirt: 0, outfit: 'batik' }, x + 18, y - 6); person(c, { skin: 2, hair: 0, shirt: 0, outfit: 'suit', hat: 'crown' }, x + 40, y - 6); door(c, x + 66, y, 26, '#8d55c7');
+}
+function arcade(c, x, y, lit) {
+  rect(c, x, y - 84, 100, 84, '#3a2f7a'); rect(c, x - 3, y - 88, 106, 5, P.ink); for (let i = 0; i < 100; i += 6) rect(c, x + i, y - 82, 3, 2, [P.pink, P.yellow, P.leaf, P.sky][i / 6 % 4]); board(c, 'ARKED', x + 50, y - 74, P.ink, P.pink);
+  for (const [k, q] of [[8, P.red], [32, P.yellow], [56, P.leaf]]) { rect(c, x + k, y - 58, 18, 14, P.ink); rect(c, x + k + 3, y - 54, 5, 5, q); rect(c, x + k + 10, y - 51, 3, 3, P.white); rect(c, x + k + 3, y - 47, 11, 1, q); } rect(c, x + 80, y - 58, 14, 14, lit ? P.glow : P.glass);
+  rect(c, x + 6, y - 36, 58, 36, lit ? P.glow : '#5a4fae'); thing.machine(c, x + 9, y); thing.machine(c, x + 36, y); door(c, x + 76, y, 28, P.pink);
+}
+function garden(c, s, x, y) { // the beds sit in front of a fence
+  rect(c, x, y - 1, 116, 11, '#7a5230'); for (let i = 0; i < 116; i += 8) { rect(c, x + i, y - 18, 4, 17, P.white); rect(c, x + i + 1, y - 20, 2, 2, P.white); } rect(c, x, y - 14, 116, 2, P.white); rect(c, x, y - 7, 116, 2, P.white);
+  rect(c, x + 88, y - 44, 28, 44, P.woodL); for (let i = 0; i < 28; i += 5) rect(c, x + 88 + i, y - 44, 1, 44, P.wood); roof(c, x + 88, y - 44, 28, 10, P.green, P.greenD, 3); door(c, x + 96, y, 24, P.woodD); board(c, 'KEBUN', x + 42, y - 34, P.greenD, P.white); rect(c, x + 28, y - 24, 2, 8, P.woodD); rect(c, x + 54, y - 24, 2, 8, P.woodD);
+  for (let i = 0; i < plotsOf(s); i++) { const a = x + 2 + i * 10.6; rect(c, a, y + 2, 9, 5, '#4a2f1a'); rect(c, a, y + 2, 9, 1, '#63401f'); const g = s.garden[i]; if (g) growing(c, g.id, Math.round(a + 4), y + 4, g.grown / crops[g.id].grow); }
+}
+function lake(c, x, y, h) {
+  rect(c, x, y - 7, WIDTH - x, h, '#3f9fd0'); for (let i = 0; i < 60; i++) rect(c, x + 3 + i * 47 % 140, y - 5 + i * 31 % (h - 4), 7, 1, i % 2 ? '#7cc4e6' : '#2f86b8'); for (let i = 0; i < 30; i++) { rect(c, x - 1 + i % 3, y - 7 + i * 4, 3, 4, '#e9cf9a'); } for (const k of [4, 12, 128]) { rect(c, x + k, y - 24, 1, 18, P.green); rect(c, x + k + 3, y - 20, 1, 14, P.green); rect(c, x + k - 1, y - 26, 3, 6, P.woodD); }
+  for (let i = 0; i < 120; i += 20) rect(c, x + 14 + i, y + 6, 3, 14, P.woodD); rect(c, x + 2, y - 1, 124, 10, P.woodL); for (let i = 0; i < 124; i += 6) rect(c, x + 2 + i, y - 1, 1, 10, P.wood); rect(c, x + 2, y + 9, 124, 2, P.woodD);
+  rect(c, x + 44, y - 34, 2, 33, P.woodD); rect(c, x + 86, y - 34, 2, 33, P.woodD); roof(c, x + 44, y - 34, 44, 14, P.yellowD, P.wood, 6); board(c, 'TASIK', x + 66, y - 33, P.blue, P.white); rect(c, x + 54, y - 8, 24, 2, P.wood); rect(c, x + 56, y - 6, 2, 5, P.woodD); rect(c, x + 74, y - 6, 2, 5, P.woodD);
+  rect(c, x + 92, y + 22, 34, 6, P.red); rect(c, x + 95, y + 28, 28, 2, P.redD); rect(c, x + 92, y + 22, 34, 1, P.white); thing.rod(c, x + 100, y);
+}
+
+const folk = Object.entries(friends).map(([id, f]) => ({ id, ...f }));
 
 export class World {
   constructor(canvas) { this.canvas = canvas; this.c = canvas.getContext('2d'); this.x = 150; this.face = false; this.moving = false; this.key = ''; }
@@ -102,7 +138,7 @@ export class World {
   toWorld(px) { return px / this.scale + this.cam; }
 
   prepare(s, still) { // the street changes rarely, so draw it once and reuse it
-    const phase = phaseOf(s), key = [phase, s.home, s.vehicle, s.vehicles, s.things, this.w, this.h].join('|');
+    const phase = phaseOf(s), key = [phase, s.home, s.vehicle, s.vehicles, s.things, this.w, this.h, plotsOf(s), JSON.stringify(s.garden)].join('|');
     if (key === this.key) return;
     this.key = key; this.phase = phase;
     const G = this.ground, night = phase === 'night', lit = night || phase === 'sunset', make = (w) => { const k = document.createElement('canvas'); k.width = w; k.height = this.h; return k; };
@@ -122,43 +158,49 @@ export class World {
     rect(c, 0, G + 10, WIDTH, 20, '#5b6178'); for (let x = 4; x < WIDTH; x += 26) rect(c, x, G + 19, 13, 1, '#e8e3c0'); rect(c, 0, G + 30, WIDTH, 2, '#8d927f');
     rect(c, 0, G + 32, WIDTH, this.h - G, P.leaf);
     for (let y = G + 36, r = 0; y < this.h; y += 5 + r, r++) { rect(c, 0, y, WIDTH, 2 + (r >> 1), '#8fd4d9'); for (let x = r * 5 % 9; x < WIDTH; x += 7 + r) { rect(c, x, y - 2, 1, 4, P.green); rect(c, x + 2, y - 1, 1, 3, P.greenD); } }
-    if (s.things.includes('trees')) for (const x of [212, 268, 398, 568, 735, 905, 1062]) tree(c, x, G + 1); else for (const x of [232, 568, 905, 1072]) tree(c, x, G + 1, 1);
-    homeDraw[s.home](c, 50, G, lit); kopitiam(c, 275, G, lit); office(c, 433, G, lit, s.things.includes('mural')); kedai(c, 602, G, lit); garage(c, 759, G, lit); agent(c, 936, G, lit);
+    if (s.things.includes('trees')) for (const x of [212, 268, 398, 568, 735, 905, 1050, 1192, 1362, 1575]) tree(c, x, G + 1); else for (const x of [232, 568, 905, 1050, 1362]) tree(c, x, G + 1, 1);
+    homeDraw[s.home](c, 50, G, lit); kopitiam(c, 275, G, lit); office(c, 433, G, lit, s.things.includes('mural')); kedai(c, 602, G, lit); garage(c, 759, G, lit); agent(c, 936, G, lit); butik(c, 1082, G, lit); arcade(c, 1240, G, lit); lake(c, 1600, G, this.h - G + 8); garden(c, s, 1422, G);
+    if (s.things.includes('flags')) for (let x = 0; x < 1590; x += 160) thing.flags(c, x, G - 74, 0, 160);
     const parked = s.vehicles.filter(v => v !== 'walk' && v !== s.vehicle).slice(-2); parked.forEach((v, i) => vehicle(c, v, 184 + i * 52, G + 3 + i));
-    for (const x of [22, 250, 415, 585, 750, 925, 1050]) lamp(c, x, G + 5);
+    for (const x of LAMPS) lamp(c, x, G + 5);
     const day = night && c.getImageData(0, 0, WIDTH, this.h);
     if (night || phase === 'sunset') { c.globalCompositeOperation = 'source-atop'; rect(c, 0, 0, WIDTH, this.h, night ? 'rgba(18,20,70,.46)' : 'rgba(255,120,60,.13)'); c.globalCompositeOperation = 'source-over'; }
     if (night) { // lights go on top of the dark: lit windows keep their daytime colour
       const dark = c.getImageData(0, 0, WIDTH, this.h), from = new Uint32Array(day.data.buffer), to = new Uint32Array(dark.data.buffer), glow = 0xff8ae2ff; // P.glow as stored in memory
       for (let i = 0; i < from.length; i++) if (from[i] === glow) to[i] = glow;
       c.putImageData(dark, 0, 0);
-      c.globalAlpha = 0.16; for (const x of [22, 250, 415, 585, 750, 925, 1050]) { for (let i = 0; i < 40; i++) rect(c, x - 5 - i / 4, G - 34 + i, 12 + i / 2, 1, P.glow); } c.globalAlpha = 1;
-      for (const x of [22, 250, 415, 585, 750, 925, 1050]) { rect(c, x - 6, G - 32, 4, 2, P.glow); rect(c, x + 4, G - 32, 4, 2, P.glow); }
+      c.globalAlpha = 0.16; for (const x of LAMPS) { for (let i = 0; i < 40; i++) rect(c, x - 5 - i / 4, G - 34 + i, 12 + i / 2, 1, P.glow); } c.globalAlpha = 1;
+      for (const x of LAMPS) { rect(c, x - 6, G - 32, 4, 2, P.glow); rect(c, x + 4, G - 32, 4, 2, P.glow); }
     }
-    if (s.things.includes('lights')) for (let x = 14; x < WIDTH; x += 22) { const at = q => G - 96 + Math.sin(q / 40 * 3.14) * 5, y = at(x); if (night) { c.globalAlpha = 0.25; disc(c, x + 3, y + 3, 7, P.glow); c.globalAlpha = 1; } lantern(c, x, y); for (let i = 6; i < 23; i++) rect(c, x + i, y - 2 + (at(x + 22) - y) * i / 22 + Math.sin(i / 22 * 3.14) * 3, 1, 1, P.ink); }
+    if (s.things.includes('lights')) for (let x = 14; x < 1590; x += 22) { const at = q => G - 96 + Math.sin(q / 40 * 3.14) * 5, y = at(x); if (night) { c.globalAlpha = 0.25; disc(c, x + 3, y + 3, 7, P.glow); c.globalAlpha = 1; } lantern(c, x, y); for (let i = 6; i < 23; i++) rect(c, x + i, y - 2 + (at(x + 22) - y) * i / 22 + Math.sin(i / 22 * 3.14) * 3, 1, 1, P.ink); }
   }
 
   draw(s, t, event, calm) {
-    this.prepare(s);
+    this.prepare(s); const look = lookOf(s), own = id => s.things.includes(id);
     const { c, w, h, ground: G, cam } = this, ride = s.vehicle !== 'walk', px = Math.round(this.x - cam), step = this.moving ? 1 + (Math.floor(t * 8) % 2) : 0;
     c.drawImage(this.back, 0, 0);
     if (event === 'rain') rect(c, 0, 0, w, h, 'rgba(98,110,138,.62)');
     if (event === 'rainbow' && this.phase !== 'night') { c.globalAlpha = 0.45; for (const [q, R] of [[0, G * 0.7], [1, G * 0.52]]) ['#e0383e', '#f0873a', '#ffc531', '#4fbf67', '#2f6fd0', '#8d55c7'].forEach((col, i) => { c.fillStyle = col; for (let x = 0; x < w; x++) { const d = x - w * 0.42, r = R - i * 2.4; if (Math.abs(d) < r) c.fillRect(x, G - Math.sqrt(r * r - d * d) - 8, 1, 3); } if (q) c.globalAlpha = 0.2; }); c.globalAlpha = 1; }
     const cloud = this.phase === 'night' ? '#3d4284' : event === 'rain' ? '#9fb0c2' : this.phase === 'sunset' ? '#ffc4a0' : P.white;
     for (let i = 0; i < (event === 'rain' ? 9 : 5); i++) { const x = ((i * 137 + (calm ? 0 : t * (3 + i % 3)) - cam * 0.08) % (w + 80) + w + 80) % (w + 80) - 40, y = 12 + (i * 29) % Math.max(20, G * 0.32); rect(c, x, y, 30, 6, cloud); rect(c, x + 6, y - 4, 16, 4, cloud); rect(c, x - 5, y + 3, 40, 4, cloud); }
+    if (own('balloon')) thing.balloon(c, Math.round(((900 + (calm ? 0 : t * 2)) % 1300) - cam * 0.5), Math.round(G * 0.5 + (calm ? 0 : Math.sin(t * 0.5) * 4)));
     c.drawImage(this.hills, Math.round(-cam * 0.35), 0);
     c.drawImage(this.street, -Math.round(cam), 0);
+    if (own('swing')) thing.swing(c, Math.round(1186 - cam), G + 3, calm ? 0 : t); if (own('fountain')) thing.fountain(c, Math.round(1358 - cam), G + 4, calm ? 0.4 : t);
+    if (event === 'festival' && ['night', 'sunset'].includes(this.phase)) for (let i = 0; i < 4; i++) { const k = calm ? 0.5 : (t * 0.45 + i * 0.27) % 1, n = Math.floor(t * 0.45 + i * 0.27), x = (i * 97 + n * 61) % w, y = G * (0.18 + (i * 3 + n) % 4 * 0.09); if (k < 0.3) rect(c, x, G - (G - y) * k / 0.3, 1, 4, P.glow); else { c.globalAlpha = 1 - (k - 0.3) / 0.7; for (let j = 0; j < 20; j++) { const a = j / 20 * 6.283, r = (k - 0.3) * 44 * (j % 2 ? 1 : 0.6); rect(c, x + Math.cos(a) * r, y + Math.sin(a) * r + k * 6, 2, 2, [P.pink, P.yellow, P.leaf, P.sky, P.red][(i + n + j % 2) % 5]); } c.globalAlpha = 1; } }
     if (!calm) for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i / 5) % 1; c.globalAlpha = 0.5 * (1 - k); rect(c, 295 - cam + Math.sin(k * 8 + i) * 2, G - 26 - k * 14, 2, 2, P.white); } c.globalAlpha = 1;
-    this.near = null;
+    this.near = null; this.at = {};
     folk.forEach((f, i) => {
       const span = f.to - f.from, k = calm ? 0.3 : (t * 7 + i * 31) % (span * 2), x = f.from + (k < span ? k : span * 2 - k), close = Math.abs(x - this.x) < 13;
-      if (close) this.near = f;
+      if (close) this.near = f; this.at[f.id] = x;
       person(c, f.look, x - cam, G + 6, { frame: calm || close ? 0 : 1 + (Math.floor(t * 4 + i) % 2), flip: close ? this.x < x : k >= span });
     });
-    const cx = px + (this.face ? 22 : -22) * (ride ? 1.7 : 1);
-    if (s.things.includes('cat')) cat(c, cx, G + (ride ? 25 : 9), this.moving ? Math.floor(t * 8) % 2 : 0, !this.face);
-    if (ride) { c.save(); if (this.face) { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); } vehicle(c, s.vehicle, px, G + 27 - (this.moving && !calm ? Math.floor(t * 10) % 2 : 0), s.look); c.restore(); }
-    else { person(c, s.look, px, G + 9, { frame: step, flip: this.face }); if (event === 'rain' && s.things.includes('umbrella')) { const u = px + (this.face ? -3 : 3); rect(c, u, G - 18, 1, 14, P.woodD); for (let i = 0; i < 7; i++) rect(c, u - 2 - i * 1.4, G - 25 + i, 5 + i * 2.8, 1, i === 6 ? P.redD : P.red); } }
+    petNames.filter(own).forEach((id, i) => { // everybody follows in a line
+      const x = px + (this.face ? 1 : -1) * ((ride ? 38 : 20) + i * 16), hop = this.moving && !calm;
+      pet(c, id, x, G + (ride ? 25 : 9), hop || (id === 'bird' && !calm) ? Math.floor(t * (id === 'bird' ? 6 : 8) + i) % 2 : 0, !this.face);
+    });
+    if (ride) { c.save(); if (this.face) { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); } vehicle(c, s.vehicle, px, G + 27 - (this.moving && !calm ? Math.floor(t * 10) % 2 : 0), look); c.restore(); }
+    else { person(c, look, px, G + 9, { frame: step, flip: this.face }); if (event === 'rain' && s.things.includes('umbrella')) { const u = px + (this.face ? -3 : 3); rect(c, u, G - 18, 1, 14, P.woodD); for (let i = 0; i < 7; i++) rect(c, u - 2 - i * 1.4, G - 25 + i, 5 + i * 2.8, 1, i === 6 ? P.redD : P.red); } }
     if (event === 'rain') { c.globalAlpha = 0.55; for (let i = 0; i < w * 0.7; i++) { const x = (i * 61 + (calm ? 0 : t * -40)) % w, y = (i * 97 + (calm ? 0 : t * 260)) % h; rect(c, (x + w) % w, y, 1, 5, '#cfe9ff'); } c.globalAlpha = 1; }
     if (this.phase === 'night' && !calm) for (let i = 0; i < 8; i++) { if (Math.sin(t * 2 + i * 2) > 0) rect(c, (i * 71 + Math.sin(t + i) * 12 - cam * 0.9 % w + w * 9) % w, G + 38 + (i * 13) % 40, 1, 1, P.glow); }
   }

@@ -7,29 +7,39 @@ import { goalsDone, jobs, jobById, newMachine } from '../src/jobs/index.js';
 import { sqlSets } from '../src/jobs/sql.js';
 import { run } from '../src/engines/shell.js';
 import { checkSql } from '../src/engines/sql.js';
-import { checkPython } from '../src/engines/python.js';
+import { checkCode } from '../src/engines/check.js';
+import { callPython } from '../src/engines/python.js';
+import { callJs } from '../src/engines/js.js';
+import { callLua } from '../src/engines/lua.js';
+import { webGoals, wrap } from '../src/engines/web.js';
+import { LuaFactory } from 'wasmoon';
+import { JSDOM } from 'jsdom';
 
 const SQL = await initSqlJs();
-const py = await loadPyodide({ jsglobals: {} });
+const call = { python: callPython(await loadPyodide({ jsglobals: {} })), js: callJs, lua: callLua(new LuaFactory()) };
+const grade = (job, code) => checkCode(call[job.skill], job, code);
+const page = (id, code) => webGoals(jobById[id], new JSDOM(wrap(code)).window);
 const play = (id, cmds) => { const m = newMachine(jobById[id]); const outs = cmds.map(c => run(m, c)); return { m, outs, done: goalsDone(jobById[id], m) }; };
 const wins = (id, ...cmds) => { const r = play(id, cmds); assert.deepEqual(r.done, r.done.map(() => true), `${id}\n${r.outs.map((o, i) => `$ ${cmds[i]}\n${o.out}`).join('')}`); };
 const loses = (id, ...cmds) => assert.ok(play(id, cmds).done.includes(false), `${id} should not pass: ${cmds}`);
 
 test('jobs are complete and spread over four skills and tiers', () => {
-  assert.equal(new Set(jobs.map(j => j.id)).size, 48);
-  for (const s of ['sql', 'git', 'linux', 'python']) for (const t of [1, 2, 3, 4]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, 3);
+  assert.equal(new Set(jobs.map(j => j.id)).size, 84);
+  for (const s of ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua']) for (const t of [1, 2, 3, 4]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, 3);
   for (const j of jobs) { assert.equal(j.hints.length, 3, j.id); assert.ok(j.learn && j.example && j.brief && j.client, j.id); }
 });
 
-for (const j of jobs) test(`${j.id} ${j.title}: sample answer passes, doing nothing fails`, () => {
+for (const j of jobs) test(`${j.id} ${j.title}: sample answer passes, doing nothing fails`, async () => {
   if (j.skill === 'sql') {
     const r = checkSql(SQL, j, sqlSets, j.solution); assert.ok(r.ok, r.why);
     assert.equal(checkSql(SQL, j, sqlSets, 'SELECT 1;').ok, false);
     if (j.example) assert.doesNotThrow(() => { const d = new SQL.Database(); d.run(sqlSets[0]); d.exec(j.example); d.close(); });
-  } else if (j.skill === 'python') {
-    const r = checkPython(py, j, j.solution); assert.ok(r.ok, r.err ?? r.why);
-    assert.equal(checkPython(py, j, j.start).ok, false);
-    assert.equal(checkPython(py, { runs: [{ given: {}, out: '' }] }, j.example).err, undefined, 'example runs');
+  } else if (call[j.skill]) {
+    const r = await grade(j, j.solution); assert.ok(r.ok, r.err ?? r.why);
+    assert.equal((await grade(j, j.start)).ok, false);
+    assert.equal((await grade({ skill: j.skill, runs: [{ given: {}, out: '' }] }, j.example)).err, undefined, 'example runs');
+  } else if (j.skill === 'web') {
+    assert.deepEqual(page(j.id, j.solution), j.goals.map(() => true)); assert.ok(page(j.id, j.start).includes(false));
   } else {
     wins(j.id, ...j.solution); loses(j.id);
     assert.ok(play(j.id, j.solution).outs.every((o, i) => o.code === 0 || /merge din/.test(j.solution[i])));
@@ -53,20 +63,49 @@ test('SQL: other correct answers pass, typed-in answers do not', () => {
   assert.throws(() => checkSql(SQL, jobById['sql-1'], sqlSets, 'select a.* from orders a, orders b, orders c, orders d'), /JOIN/);
 });
 
-test('Python: other correct answers pass, lazy ones do not', () => {
-  const ok = (id, c) => { const r = checkPython(py, jobById[id], c); assert.ok(r.ok, r.err ?? r.why); };
-  const no = (id, c, re) => { const r = checkPython(py, jobById[id], c); assert.equal(r.ok, false); assert.match(r.err ?? r.why, re); };
-  ok('py-7', 'from collections import Counter\ndef count_orders(orders):\n    return dict(Counter(orders))');
-  ok('py-6', 'cash = lambda sales: sum(s for s in sales if s > 0)');
-  ok('py-3', 'print(item, "costs", "RM" + str(price))');
-  no('py-2', 'print(75)', /126/);
-  no('py-4', 'def total(price, qty):\n    price * qty', /return/);
-  no('py-1', 'print("hi"', /SyntaxError on line 1/);
-  no('py-1', 'x = 1\nprint(y)', /NameError on line 2/);
-  no('py-1', 'import sys\nsys.exit()', /SystemExit/);
-  no('py-1', 'while True: print("a" * 1000)', /Too much/);
-  no('py-1', 'import js\njs.fetch("x")', /Error/);
-  ok('py-1', "print('Selamat datang!')"); // still healthy after all that
+test('Python, JavaScript and Lua: other correct answers pass, lazy ones do not', async () => {
+  const ok = async (id, c) => { const r = await grade(jobById[id], c); assert.ok(r.ok, r.err ?? r.why); };
+  const no = async (id, c, re) => { const r = await grade(jobById[id], c); assert.equal(r.ok, false); assert.match(r.err ?? r.why, re); };
+  await ok('py-7', 'from collections import Counter\ndef count_orders(orders):\n    return dict(Counter(orders))');
+  await ok('py-6', 'cash = lambda sales: sum(s for s in sales if s > 0)');
+  await ok('py-3', 'print(item, "costs", "RM" + str(price))');
+  await no('py-2', 'print(75)', /126/);
+  await no('py-4', 'def total(price, qty):\n    price * qty', /return/);
+  await no('py-1', 'print("hi"', /SyntaxError on line 1/);
+  await no('py-1', 'x = 1\nprint(y)', /NameError on line 2/);
+  await no('py-1', 'import sys\nsys.exit()', /SystemExit/);
+  await no('py-1', 'while True: print("a" * 1000)', /Too much/);
+  await no('py-1', 'import js\njs.fetch("x")', /Error/);
+  await ok('py-1', "print('Selamat datang!')"); // still healthy after all that
+  await ok('js-5', 'const cheap = (menu, max) => { const out = []; for (const { name, price } of menu) if (price <= max) out.push(name); return out; }');
+  await ok('js-9', 'function winner(v) { return [...new Set(v)].sort((a, b) => v.filter(x => x === b).length - v.filter(x => x === a).length)[0]; } // done');
+  await ok('js-12', 'const unpack = b => b.flat(Infinity).reduce((a, x) => a + x, 0)');
+  await no('js-7', 'function restock(item, n) { item.stock += n; return item; }', /stock: 1/);
+  await no('js-3', 'function isOpen(hour) { hour > 8 }', /return/);
+  await no('js-1', 'console.log("a"', /SyntaxError/);
+  await no('js-1', 'let a = 1;\nnope();', /line 2/);
+  await no('js-1', 'while (true) console.log("aaaaaaaaaaaaaaaaaaaa")', /Too much/);
+  await ok('lua-5', 'function hearts(n) return ("v"):rep(n) end');
+  await ok('lua-4', 'hurt = function(hp, d) return math.max(0, hp - d) end');
+  await no('lua-12', 'function top(p, n) table.sort(p, function(a, b) return a.score > b.score end) local o = {} for i = 1, math.min(n, #p) do o[i] = p[i].name end return o end', /"A"/);
+  await no('lua-3', 'function reward(c) c = c * 2 end', /return/);
+  await no('lua-1', 'x = = 1', /line 1/);
+  await no('lua-1', 'local x = nil\nprint(x.y)', /line 2/);
+  await no('lua-1', 'while true do print("aaaaaaaaaa") end', /Too much/);
+  await no('lua-2', 'print("Adam has 50 points")', /Mei/);
+});
+
+test('HTML and CSS: other correct pages pass, careless ones do not', () => {
+  const ok = (id, c) => assert.ok(page(id, c).every(Boolean), id + page(id, c)), no = (id, c) => assert.ok(page(id, c).includes(false), id);
+  ok('web-1', '<!doctype html><html><body><h1> Kedai Mei </h1><div><p>Hi there</p></div></body></html>');
+  ok('web-4', '<h1 style="color:#c00">A</h1><p>B</p><style>html{background:#ffe066}</style>');
+  ok('web-7', '<form><label>Email <input type=email required></label><input type=submit value=Go></form>');
+  ok('web-8', jobById['web-8'].solution.replace('display: flex', 'display: grid; grid-template-columns: 1fr 1fr 1fr'));
+  no('web-5', jobById['web-5'].solution.replace('.sale {', 'li {'));
+  no('web-3', '<a href="menu.html">See the menu</a><img src="shop.png">');
+  no('web-6', '<button style="padding:12px;border-radius:4px;border:none;background:rgb(240,240,240)">Order now</button>');
+  no('web-9', '<div>Everything</div>');
+  no('web-1', '');
 });
 
 test('Linux and Git: other correct routes pass, careless ones do not', () => {

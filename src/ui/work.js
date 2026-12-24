@@ -5,31 +5,34 @@ import { sqlTables } from '../jobs/sql.js';
 import { base, commands, HOME, isDir, parent, resolve } from '../engines/shell.js';
 import { tiers } from '../game/content.js';
 import { freeHints, payFor } from '../game/rules.js';
-import { esc, head, rm } from './bits.js';
+import { webGoals, wrap } from '../engines/web.js';
+import { confetti, esc, head, rm } from './bits.js';
 
 const drafts = new Map(); // unfinished code or terminal, kept until the page closes
 const straight = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/\u2014/g, '--'); // phones like curly quotes
-const chips = { sql: ['SELECT ', '* ', 'FROM ', 'WHERE ', 'JOIN ', 'ON ', 'GROUP BY ', 'ORDER BY ', '=', '<', '>', "'", '%', '(', ')', ';'], python: ['    ', '(', ')', ':', '=', "'", '"', '[', ']', '{', '}', '_', '.', '>', 'return '], terminal: ['Tab', '↑', 'ls', 'cat ', 'git ', '|', '>', '-', '/', '.', '*', "'", '"', '_', '&&'] };
+const indent = { python: [4, /:\s*$/], js: [2, /[{([]\s*$/], lua: [2, /\b(then|do|else|repeat)\s*$|\bfunction\b.*\)\s*$/], web: [2, /<[a-z][^/>]*>\s*$|\{\s*$/] };
+const chips = { js: ['  ', '(', ')', '{', '}', '[', ']', '=>', '=', "'", '`', '${', '.', ';', 'return '], lua: ['  ', '(', ')', '{', '}', '[', ']', '=', '..', "'", 'local ', 'then', 'end', 'return '], web: ['  ', '<', '>', '/', '=', '"', '{', '}', ':', ';', '.', '-'], sql: ['SELECT ', '* ', 'FROM ', 'WHERE ', 'JOIN ', 'ON ', 'GROUP BY ', 'ORDER BY ', '=', '<', '>', "'", '%', '(', ')', ';'], python: ['    ', '(', ')', ':', '=', "'", '"', '[', ']', '{', '}', '_', '.', '>', 'return '], terminal: ['Tab', '↑', 'ls', 'cat ', 'git ', '|', '>', '-', '/', '.', '*', "'", '"', '_', '&&'] };
 
 export class Work {
   constructor(el, game) { this.el = el; this.game = game; el.addEventListener('click', e => this.click(e)); el.addEventListener('close', () => { if (el.open) return; /* already reopened */ this.job = null; game.closed(); }); el.addEventListener('keydown', e => this.keys(e)); }
+  get web() { return this.job.skill === 'web'; }
   get terminal() { return this.job.skill === 'git' || this.job.skill === 'linux'; }
 
   open(id) {
     const job = this.job = jobById[id];
     this.kind = this.terminal ? 'terminal' : job.skill; this.solved = false; this.busy = false; this.token = {};
-    if (!this.terminal) ask(this.kind).catch(() => {}); // warm up while the player reads
+    if (!this.terminal && !this.web && this.kind !== 'js') ask(this.kind).catch(() => {}); // warm up while the player reads
     this.el.innerHTML = head(esc(job.title), `${skills[job.skill]}, ${tiers[job.tier].name.toLowerCase()} job for ${esc(job.client)}`) + `<div class="desk">
       <section class="brief" aria-label="The job"><p class="ask">${esc(job.brief)}</p><div id="given"></div>
         <details class="learn" ${this.game.state.done[id] ? '' : 'open'}><summary>How it works</summary><p>${esc(job.learn)}</p><pre>${esc(job.example)}</pre></details><div id="hints"></div></section>
       <section class="tool ${this.kind}" aria-label="Your work">${this.terminal ? `<div id="screen" tabindex="0" aria-label="Terminal output" role="log"></div><form id="prompt"><label for="line" id="ps"></label><input id="line" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Type a command"></form>`
-        : `<textarea id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type your ${skills[job.skill]} here" aria-describedby="tabnote"></textarea><p id="tabnote" class="sr">${job.skill === 'python' ? 'Tab adds spaces. Press Escape, then Tab, to leave the box.' : ''}</p>`}
-        <div class="chips" aria-label="Quick keys">${chips[this.kind].map(c => `<button type="button" data-chip="${esc(c)}">${c === '    ' ? 'indent' : esc(c.trim())}</button>`).join('')}</div>
-        <div class="row actions">${this.terminal ? '<button data-restart>Start again</button>' : '<button data-run>Run</button>'}<button class="big" data-hand ${this.terminal ? 'disabled' : ''}>Hand in</button><small class="keys">${this.terminal ? 'Tab finishes names. The up arrow brings back old commands.' : 'Ctrl + Enter runs your code.'}</small></div>
+        : `<textarea id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type your ${skills[job.skill]} here" aria-describedby="tabnote"></textarea><p id="tabnote" class="sr">${indent[job.skill] ? 'Tab adds spaces. Press Escape, then Tab, to leave the box.' : ''}</p>${this.web ? '<iframe id="page" title="Your page" sandbox="allow-same-origin" inert></iframe>' : ''}`}
+        <div class="chips" aria-label="Quick keys">${chips[this.kind].map(c => `<button type="button" data-chip="${esc(c)}">${!c.trim() ? 'indent' : esc(c.trim())}</button>`).join('')}</div>
+        <div class="row actions">${this.terminal || this.web ? '<button data-restart>Start again</button>' : '<button data-run>Run</button>'}<button class="big" data-hand ${this.terminal || this.web ? 'disabled' : ''}>Hand in</button><small class="keys">${this.terminal ? 'Tab finishes names. The up arrow brings back old commands.' : this.web ? 'Your page shows up as you type.' : 'Ctrl + Enter runs your code.'}</small></div>
         <div id="result" aria-live="polite"></div></section></div>`;
     this.hints();
     if (this.terminal) this.restart(drafts.get(id));
-    else { const c = this.$('#code'); c.value = drafts.get(id) ?? job.start ?? ''; this.given(); }
+    else { const c = this.$('#code'); c.value = drafts.get(id) ?? job.start ?? ''; if (this.web) { this.goals(job.goals.map(() => false)); this.show(); } else this.given(); }
     if (!this.el.open) this.el.showModal();
     const f = this.$(this.terminal ? '#line' : '#code');
     if (matchMedia('(pointer:fine)').matches) { f.focus(); if (f.value) f.setSelectionRange(f.value.length, f.value.length); } else this.el.scrollTop = 0;
@@ -49,12 +52,19 @@ export class Work {
         : h.hints < 3 ? `<button data-hint>Get hint ${h.hints + 1} (${h.hints < free ? 'free' : '10% less pay'})</button>` : '<button data-show>Show me the answer (25% pay)</button>'}`;
   }
 
+  /* ---------- web page jobs: the page is drawn in a locked frame and looked at after every change ---------- */
+  show() {
+    const f = this.$('#page'), job = this.job;
+    f.onload = () => { if (this.job === job && f.isConnected && f.contentDocument) this.goals(webGoals(job, f.contentWindow)); };
+    f.srcdoc = wrap(straight(this.$('#code').value));
+  }
+
   /* ---------- code jobs ---------- */
   async submit(check) {
-    if (this.busy || this.solved) return;
+    if (this.busy || this.solved || this.web) return;
     const code = straight(this.$('#code').value), token = this.token, box = this.$('#result');
     this.busy = true;
-    const slow = setTimeout(() => { if (token === this.token) box.innerHTML = `<p class="note">${this.kind === 'python' ? 'Starting real Python. The first time takes a few seconds (about 6 MB).' : 'Opening the database…'}</p>`; }, 250);
+    const slow = setTimeout(() => { if (token === this.token) box.innerHTML = `<p class="note">${this.kind === 'python' ? 'Starting real Python. The first time takes a few seconds (about 6 MB).' : this.kind === 'sql' ? 'Opening the database…' : 'Starting…'}</p>`; }, 250);
     let r;
     try { r = await ask(this.kind, { job: this.job.id, code, check }); } catch (e) { r = { err: e.message }; }
     clearTimeout(slow);
@@ -62,7 +72,7 @@ export class Work {
     this.busy = false;
     if (check && r.ok) return this.win();
     if (check) this.game.do({ type: 'failTry', job: this.job.id });
-    box.innerHTML = `${r.err ? `<div class="note bad"><b>It stopped with an error</b><pre>${esc(r.err)}</pre></div>` : r.why ? `<div class="note bad"><b>Not yet</b><pre>${esc(r.why)}</pre>${r.passed ? `<p>${r.passed} of ${r.total} checks passed.</p>` : ''}</div>` : ''}${r.table ? table(r.table) : ''}${r.out ? `<div class="out"><b>Printed</b><pre>${esc(r.out)}</pre></div>` : ''}${!check && !r.err && !r.table && !r.out ? `<p class="note">It ran without errors. ${this.kind === 'python' ? 'Nothing was printed.' : 'There are no rows to show.'}</p>` : ''}`;
+    box.innerHTML = `${r.err ? `<div class="note bad"><b>It stopped with an error</b><pre>${esc(r.err)}</pre></div>` : r.why ? `<div class="note bad"><b>Not yet</b><pre>${esc(r.why)}</pre>${r.passed ? `<p>${r.passed} of ${r.total} checks passed.</p>` : ''}</div>` : ''}${r.table ? table(r.table) : ''}${r.out ? `<div class="out"><b>Printed</b><pre>${esc(r.out)}</pre></div>` : ''}${!check && !r.err && !r.table && !r.out ? `<p class="note">It ran without errors. ${this.kind === 'sql' ? 'There are no rows to show.' : 'Nothing was printed.'}</p>` : ''}`;
     box.scrollIntoView({ block: 'nearest' });
   }
 
@@ -74,8 +84,8 @@ export class Work {
     this.$('#result').innerHTML = ''; this.after(goalsDone(this.job, this.m));
   }
   prompt() { const m = this.m; return `player:${m.cwd === HOME ? '~' : m.cwd.startsWith(HOME + '/') ? '~' + m.cwd.slice(HOME.length) : m.cwd}$`; }
-  after(goals) {
-    this.$('#ps').textContent = this.prompt();
+  after(goals) { this.$('#ps').textContent = this.prompt(); this.goals(goals); }
+  goals(goals) {
     this.$('#given').innerHTML = `<h3>To do</h3><ul class="goals">${this.job.goals.map(([t], i) => `<li class="${goals[i] ? 'ok' : ''}"><span aria-hidden="true">${goals[i] ? '✓' : ''}</span>${esc(t)}<span class="sr">${goals[i] ? ' (done)' : ' (not done)'}</span></li>`).join('')}</ul>`;
     const all = goals.every(Boolean), b = this.$('[data-hand]');
     if (all && b.disabled) { this.game.sound('ready'); this.$('#result').innerHTML = '<p class="note good">Everything is ticked. Hand it in!</p>'; }
@@ -119,13 +129,13 @@ export class Work {
   win() {
     const { pay, lines } = payFor(this.game.state, this.job), news = this.game.do({ type: 'finishJob', job: this.job.id });
     if (!news) return;
-    this.solved = true; drafts.delete(this.job.id); this.game.sound('win');
-    const more = news.filter(n => !['paid', 'badge'].includes(n.type)).map(n => ({ streak: `Daily streak: ${n.count}. Extra ${rm(n.gift ?? 0)}.`, unlocked: `New ${n.tier} ${n.skill} jobs are open.`, promoted: `Promoted to ${n.name}! Bonus ${rm(n.bonus ?? 0)}.` })[n.type]).filter(Boolean), next = this.game.nextJob(this.job);
+    this.solved = true; drafts.delete(this.job.id); this.game.sound(news.some(n => n.type === 'promoted') ? 'promoted' : 'win');
+    const more = news.filter(n => ['streak', 'unlocked', 'promoted'].includes(n.type)).map(n => ({ streak: `Daily streak: ${n.count}. Extra ${rm(n.gift ?? 0)}.`, unlocked: `New ${n.tier} ${n.skill} jobs are open.`, promoted: `Promoted to ${n.name}! Bonus ${rm(n.bonus ?? 0)}.` })[n.type]).filter(Boolean), next = this.game.nextJob(this.job);
     const box = document.createElement('div'); box.className = 'win';
     box.innerHTML = `<div role="alertdialog" aria-labelledby="won"><h3 id="won">Job done! You earned ${rm(pay)}</h3><ul class="slip">${lines.map(([t, v]) => `<li><span>${esc(t)}</span><span>${v < 0 ? '−' : '+'}${rm(Math.abs(v))}</span></li>`).join('')}</ul>${more.map(m => `<p class="note good">${esc(m)}</p>`).join('')}
       <details><summary>Compare with our answer</summary><pre>${esc([this.job.solution].flat().join('\n'))}</pre><p>Yours can look different. If the result is right, it is right.</p></details>
       <div class="row">${next ? `<button class="big" data-next="${next.id}">Next: ${esc(next.title)}</button>` : ''}<button data-close>Back to town</button></div></div>`;
-    this.el.append(box); box.querySelector('button').focus();
+    this.el.append(box); confetti(box); box.querySelector('button').focus();
   }
 
   click(e) {
@@ -135,15 +145,19 @@ export class Work {
     if ('hint' in d) { this.game.do({ type: 'hint', job: this.job.id }); this.hints(); }
     else if ('show' in d) { this.game.do({ type: 'showAnswer', job: this.job.id }); this.hints(); }
     else if ('run' in d) this.submit(false);
-    else if ('hand' in d) { if (!this.solved) this.terminal ? this.win() : this.submit(true); }
-    else if ('restart' in d) this.restart();
+    else if ('hand' in d) { if (!this.solved) this.terminal || this.web ? this.win() : this.submit(true); }
+    else if ('restart' in d) { if (this.web) { input.value = this.job.start; this.keep(); } else this.restart(); }
     else if ('nano' in d) { b.closest('.nano').remove(); input.focus(); }
     else if (d.next) this.game.work(d.next);
     else if (d.peek) this.peek(d.peek);
     else if (d.chip) { if (d.chip === 'Tab') this.complete(input); else if (d.chip === '↑') this.recall(input, -1); else input.setRangeText(d.chip, input.selectionStart, input.selectionEnd, 'end'); input.focus(); this.keep(); }
   }
   async peek(t) { const token = this.token; try { const r = await ask('sql', { job: this.job.id, code: `SELECT * FROM ${t}` }); if (token === this.token && this.job) this.$('#result').innerHTML = `<p>All of ${t}:</p>${table(r.table)}`; } catch (e) { if (this.job) this.$('#result').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; } }
-  keep() { if (this.job && !this.terminal) drafts.set(this.job.id, this.$('#code').value); }
+  keep() {
+    if (!this.job || this.terminal) return;
+    drafts.set(this.job.id, this.$('#code').value);
+    if (this.web && !this.solved) { this.$('[data-hand]').disabled = true; clearTimeout(this.later); this.later = setTimeout(() => { if (this.job && this.web) this.show(); }, 250); }
+  }
   keys(e) {
     const t = e.target, n = this.$('.nano');
     if (n && e.key === 'Escape') { e.preventDefault(); n.remove(); this.$('#line').focus(); return; } // close the small editor, not the job
@@ -152,11 +166,11 @@ export class Work {
       else if (e.key === 'Tab' && !e.shiftKey && t.value) { e.preventDefault(); this.complete(t); }
       else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); this.$('#screen').innerHTML = ''; }
     } else if (t.id === 'code') {
-      const py = this.job.skill === 'python';
+      const py = indent[this.job.skill];
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.submit(false); }
       else if (e.key === 'Escape' && !this.free && py) { e.preventDefault(); this.free = true; }
-      else if (e.key === 'Tab' && py && !this.free && !e.shiftKey) { e.preventDefault(); t.setRangeText('    ', t.selectionStart, t.selectionEnd, 'end'); this.keep(); }
-      else if (e.key === 'Enter' && py && !e.isComposing) { e.preventDefault(); const l = t.value.slice(0, t.selectionStart).split('\n').at(-1); t.setRangeText('\n' + /^ */.exec(l)[0] + (/:\s*$/.test(l) ? '    ' : ''), t.selectionStart, t.selectionEnd, 'end'); this.keep(); }
+      else if (e.key === 'Tab' && py && !this.free && !e.shiftKey) { e.preventDefault(); t.setRangeText(' '.repeat(py[0]), t.selectionStart, t.selectionEnd, 'end'); this.keep(); }
+      else if (e.key === 'Enter' && py && !e.isComposing) { e.preventDefault(); const l = t.value.slice(0, t.selectionStart).split('\n').at(-1); t.setRangeText('\n' + /^ */.exec(l)[0] + (py[1].test(l) ? ' '.repeat(py[0]) : ''), t.selectionStart, t.selectionEnd, 'end'); this.keep(); }
       if (e.key !== 'Escape' && e.key !== 'Tab') this.free = false;
     }
   }

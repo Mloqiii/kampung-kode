@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { act, eventOf, energyCost, isOpen, newGame, nextRank, payFor, price } from '../src/game/rules.js';
-import { achievements, events, foods, homes, things, vehicles } from '../src/game/content.js';
+import { act, canTalk, heartsOf, prizeFor, eventOf, energyCost, isOpen, newGame, nextRank, payFor, price } from '../src/game/rules.js';
+import { achievements, crops, events, fish, foods, friends, games, hats, homes, items, outfits, quests, things, vehicles } from '../src/game/content.js';
 import { clean, KEY, load, save } from '../src/game/save.js';
 import { jobs, jobById } from '../src/jobs/index.js';
 
@@ -74,19 +74,68 @@ test('a full playthrough unlocks every job, reaches the top rank and pays for a 
   for (const tier of [1, 2, 3, 4]) for (const j of jobs.filter(x => x.tier === tier)) { if (s.energy < 25) s = go(s, { type: 'sleep' }); s = go(s, finish(j.id)); }
   assert.equal(nextRank(s), null); assert.ok(s.badges.includes('all'));
   assert.ok(s.stats.earned > homes.kampung.price + homes.terrace.price + vehicles.hatchback.price, `earned ${s.stats.earned}`);
-  assert.ok(s.stats.earned < 40000);
+  assert.ok(s.stats.earned < 80000);
 });
 test('every achievement can be earned', () => {
   const s = rich({ energy: 100 });
-  Object.assign(s, { done: Object.fromEntries(jobs.map(j => [j.id, 1])), rank: 5, homes: Object.keys(homes), vehicles: Object.keys(vehicles), things: Object.keys(things), eaten: Object.fromEntries(Object.keys(foods).map(f => [f, 1])) });
+  Object.assign(s, { done: Object.fromEntries(jobs.map(j => [j.id, 1])), rank: 5, homes: Object.keys(homes), vehicles: Object.keys(vehicles), things: Object.keys(things), eaten: Object.fromEntries(Object.keys(foods).map(f => [f, 4])), rank: 7, day: 40, hats: Object.keys(hats), outfits: Object.keys(outfits),
+    caught: Object.fromEntries(Object.keys(fish).map(f => [f, 9])), grown: Object.fromEntries(Object.keys(crops).map(f => [f, 9])), friends: Object.fromEntries(Object.keys(friends).map(f => [f, 30])), best: Object.fromEntries(Object.keys(games).map(g => [g, 500])) });
   for (const k of Object.keys(s.stats)) s.stats[k] = 1e5;
-  assert.equal(go(s, { type: 'sleep' }).badges.length, achievements.length);
+  const got = go(s, { type: 'sleep' }).badges; assert.deepEqual(achievements.filter(a => !got.includes(a.id)).map(a => a.id), []);
+});
+
+test('promotion needs any four skills, not every skill', () => {
+  let s = rich({ xp: 45 }); for (const j of ['web-1', 'lua-1', 'js-1']) s = go(s, finish(j)); assert.equal(s.rank, 0);
+  assert.equal(go(s, finish('git-1')).rank, 1);
+});
+test('jobs earn tickets and a hot streak; a shown answer ends the streak', () => {
+  let s = go(rich(), finish('sql-1'), finish('git-1'), finish('lin-1')); assert.equal(s.tickets, 8); assert.equal(s.combo, 3);
+  assert.equal(payFor(s, jobById['py-1']).pay, 66);
+  s = go({ ...s, tickets: 12 }, { type: 'hint', job: 'py-1' }, { type: 'hint', job: 'py-1' }, { type: 'hint', job: 'py-1' }, { type: 'showAnswer', job: 'py-1' }, finish('py-1')); assert.equal(s.combo, 0); assert.equal(s.tickets, 12);
+});
+test('plants grow when you work, not when you sleep', () => {
+  let s = go(rich(), { type: 'plant', plot: 2, id: 'cili' }); assert.equal(s.money, 1e6 - 12);
+  assert.throws(() => go(s, { type: 'plant', plot: 2, id: 'cili' }), /already/); assert.throws(() => go(s, { type: 'plant', plot: 4, id: 'cili' }), /no garden bed/); assert.throws(() => go(s, { type: 'plant', plot: -1, id: 'cili' }), /no garden bed/);
+  s = go(s, { type: 'sleep' }, { type: 'sleep' }, finish('sql-1')); assert.throws(() => go(s, { type: 'harvest', plot: 2 }), /not ready/); assert.throws(() => go(s, { type: 'harvest', plot: 0 }), /not ready/);
+  s = go(s, finish('sql-2'), { type: 'harvest', plot: 2 }); assert.deepEqual(s.bag, { cili: 1 }); assert.equal(s.garden[2], null);
+  const m = s.money; s = go(s, { type: 'sell', id: 'cili' }); assert.ok(s.money > m); assert.deepEqual(s.bag, {}); assert.throws(() => go(s, { type: 'sell', id: 'cili' }), /do not have/);
+  for (const c of Object.values(crops)) assert.ok(c.sell > c.price);
+});
+test('fishing needs a ticket, better timing gives better fish, and every fish can be caught', () => {
+  assert.throws(() => go(rich({ tickets: 0 }), { type: 'fish', quality: 2 }), /no tickets/);
+  const value = quality => { let s = rich({ day: 1 }); for (let i = 0; i < 300; i++) s = go({ ...s, tickets: 5 }, { type: 'fish', quality }); return [Object.entries(s.caught).reduce((a, [id, k]) => a + items[id].sell * k, 0) / 300, Object.keys(s.caught).length]; };
+  const [slow] = value(0), [good] = value(1), [perfect, kinds] = value(2); assert.ok(slow < good && good < perfect, [slow, good, perfect].join()); assert.ok(kinds >= 10); assert.ok(perfect < 120, 'fishing must not beat real jobs');
+});
+test('arcade prizes need a ticket, are capped, and scores are cleaned', () => {
+  let s = rich({ tickets: 1 }); s = go(s, { type: 'play', game: 'snake', score: 10 }); assert.equal(s.stats.plays, 1); assert.equal(s.tickets, 0); assert.equal(s.best.snake, 10);
+  const m = s.money; s = go(s, { type: 'play', game: 'snake', score: 12 }); assert.equal(s.money, m); assert.equal(s.best.snake, 12);
+  assert.equal(prizeFor(rich(), 'snake', 1e9), 45); assert.equal(go(rich(), { type: 'play', game: 'snake', score: NaN }).best.snake, undefined); assert.throws(() => go(rich(), { type: 'play', game: 'toString', score: 1 }), /No such/);
+});
+test('friends: one chat between jobs, gifts they love count more, three hearts give a present', () => {
+  let s = go(rich({ bag: { rafflesia: 1, boot: 9 } }), { type: 'chat', id: 'arun' }); assert.equal(s.friends.arun, 1); assert.equal(canTalk(s, 'arun'), false);
+  assert.throws(() => go(s, { type: 'chat', id: 'arun' }), /just talked/); s = go(s, { type: 'gift', id: 'arun', item: 'rafflesia' }); assert.equal(s.friends.arun, 5); assert.equal(heartsOf(s, 'arun'), 1); assert.equal(s.bag.rafflesia, undefined);
+  assert.throws(() => go(s, { type: 'gift', id: 'arun', item: 'boot' }), /One gift/); assert.throws(() => go(s, { type: 'chat', id: 'constructor' }), /Nobody/);
+  s = go({ ...s, friends: { arun: 27 } }, finish('sql-1'), { type: 'chat', id: 'arun' }); assert.ok(s.hats.includes('straw')); assert.ok(payFor(s, jobById['git-1']).lines.some(l => l[0] === 'Best friends'));
+  assert.throws(() => go(rich(), { type: 'buy', kind: 'hat', id: 'straw' }), /present/); assert.equal(go(rich(), { type: 'buy', kind: 'hat', id: 'cap' }).hat, 'cap');
+  for (const f of Object.values(friends)) { assert.ok(f.likes.every(i => items[i])); assert.equal(f.story.length, 3); }
+});
+test('town board: three different goals, paid once, replaced the next morning, never lost', () => {
+  for (let day = 1; day < 60; day++) for (const seed of [1, 7]) assert.equal(new Set(go(newGame({ seed }), ...Array(day % 9).fill({ type: 'sleep' })).quests.map(q => q.id)).size, 3);
+  let s = rich({ quests: [{ id: 'chat', from: 0, done: false }, { id: 'jobs', from: 0, done: false }, { id: 'fish', from: 0, done: false }] });
+  s = go(s, { type: 'chat', id: 'mat' }, { type: 'chat', id: 'mei' }); assert.equal(s.stats.quests, 0); const r = act(s, { type: 'chat', id: 'din' }); assert.ok(r.news.some(n => n.type === 'quest' && n.gift === quests.chat.pay)); assert.equal(r.state.stats.quests, 1);
+  s = go(r.state, { type: 'chat', id: 'adam' }); assert.equal(s.stats.quests, 1); s = go(s, { type: 'sleep' }); assert.deepEqual(s.quests.slice(0, 2).map(q => q.id), ['jobs', 'fish']); assert.equal(s.quests.length, 3);
+});
+test('a save from the first version of the game still opens with everything in it', () => {
+  const old = { version: 1, seed: 5, name: 'Ali', look: { skin: 2, hair: 3, shirt: 4 }, money: 777, xp: 300, rank: 3, energy: 60, fed: 1, day: 9, dayJobs: 2, done: { 'sql-1': 2, 'git-1': 1 }, tries: {}, helped: {}, homes: ['room', 'kampung'], home: 'kampung', vehicles: ['walk', 'scooter'], vehicle: 'scooter', things: ['cat', 'sofa'], eaten: { teh: 3 }, badges: ['first', 'cat'], daily: { date: '2026-01-01', job: 'sql-1', done: true }, streak: { count: 2, last: '2026-01-01' }, stats: { earned: 900, noHint: 1, hints: 2, comeback: 0, bestDay: 3, expert: 0, practice: 1, rainJobs: 0, bestStreak: 2 } };
+  const s = clean(old); for (const k of Object.keys(old)) if (k !== 'stats') assert.deepEqual(s[k], old[k], k);
+  for (const k of Object.keys(old.stats)) assert.equal(s.stats[k], old.stats[k]); assert.equal(s.stats.jobs, 3); assert.equal(s.tickets, 5); assert.equal(s.quests.length, 3);
+  assert.doesNotThrow(() => go(s, { type: 'sleep' }, finish('js-1')));
 });
 
 const box = () => { const d = new Map(); return { getItem: k => d.get(k) ?? null, setItem: (k, v) => d.set(k, v) }; };
 test('saving and loading gives back exactly the same game', () => {
   const b = box(); assert.equal(load(b), null);
-  const s = go(rich(), { type: 'visit', date: '2026-01-01' }, { type: 'hint', job: 'git-1' }, { type: 'failTry', job: 'git-1' }, finish('sql-1'), { type: 'buy', kind: 'home', id: 'terrace' }, { type: 'buy', kind: 'vehicle', id: 'sports' }, { type: 'buy', kind: 'thing', id: 'coffee' }, { type: 'eat', id: 'teh' }, { type: 'sleep' });
+  const s = go(rich(), { type: 'visit', date: '2026-01-01' }, { type: 'hint', job: 'git-1' }, { type: 'failTry', job: 'git-1' }, finish('sql-1'), { type: 'buy', kind: 'home', id: 'terrace' }, { type: 'buy', kind: 'vehicle', id: 'sports' }, { type: 'buy', kind: 'thing', id: 'coffee' }, { type: 'eat', id: 'teh' }, { type: 'plant', plot: 1, id: 'nanas' }, { type: 'fish', quality: 1 }, { type: 'play', game: 'bugs', score: 4 }, { type: 'chat', id: 'mei' }, { type: 'buy', kind: 'outfit', id: 'batik' }, { type: 'sleep' });
   assert.ok(save(b, s)); assert.deepEqual(load(b), s);
   assert.equal(save({ setItem() { throw new Error('full'); } }, s), false);
 });

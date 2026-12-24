@@ -1,0 +1,38 @@
+// Words for the arcade games. In `bugs`, the number is the wrong line, counted from 0.
+export const bugs = [
+  ['SQL', ["SELECT name, price", "FORM menu", "WHERE price < 5;"], 1, 'It is FROM, not FORM.'],
+  ['SQL', ["SELECT city, COUNT(*)", "FROM customers", "ORDER BY city", "GROUP BY city;"], 3, 'GROUP BY goes before ORDER BY.'],
+  ['SQL', ["SELECT *", "FROM orders", "WHERE total = NULL;"], 2, 'Use IS NULL. Nothing is ever equal to NULL.'],
+  ['SQL', ["SELECT name price", "FROM menu", "ORDER BY price DESC;"], 0, 'There is a comma missing between the columns.'],
+  ['SQL', ["SELECT city, SUM(total)", "FROM orders", "GROUP BY city", "WHERE SUM(total) > 100;"], 3, 'To filter groups, use HAVING.'],
+  ['Python', ["def add(a, b)", "    return a + b", "print(add(1, 2))"], 0, 'def lines end with a colon.'],
+  ['Python', ["price = '5'", "total = price + 2", "print(total)"], 1, 'Text and a number cannot be added.'],
+  ['Python', ["for i in range(3):", "print(i)"], 1, 'The line inside the loop must be indented.'],
+  ['Python', ["names = ['Ali', 'Mei']", "print(names[2])"], 1, 'Counting starts at 0, so the last one is names[1].'],
+  ['Python', ["age = 12", "if age = 12:", "    print('twelve')"], 1, 'To compare, use two equal signs.'],
+  ['Python', ["def double(n):", "    n * 2", "print(double(4))"], 1, 'The function never returns the answer.'],
+  ['JavaScript', ["const total = 5;", "total = total + 1;", "console.log(total);"], 1, 'A const cannot be changed. Use let.'],
+  ['JavaScript', ["const name = 'Mei';", "console.log('Hi ${name}');"], 1, 'That needs backticks, not quotes.'],
+  ['JavaScript', ["const a = [1, 2, 3];", "for (let i = 0; i <= a.length; i++) {", "  console.log(a[i]);", "}"], 1, 'With <= it goes one step too far.'],
+  ['JavaScript', ["function add(a, b) {", "  return", "    a + b;", "}"], 1, 'return on its own line gives back nothing.'],
+  ['JavaScript', ["async function load() {", "  const res = fetch('/menu');", "  return res.json();", "}"], 1, 'await is missing before fetch.'],
+  ['HTML', ["<ul>", "  <li>Teh</li>", "  <li>Kopi<li>", "</ul>"], 2, 'The closing tag needs a slash.'],
+  ['HTML', ["<h1>My shop</h1>", "<a link=\"menu.html\">Menu</a>"], 1, 'Links use href.'],
+  ['CSS', [".card {", "  padding: 10px", "  color: red;", "}"], 1, 'There is a semicolon missing.'],
+  ['CSS', ["sale {", "  color: green;", "}", "/* for class=\"sale\" */"], 0, 'A class needs a dot in front.'],
+  ['Lua', ["function hi(name)", "  print('Hi ' + name)", "end"], 1, 'Lua joins text with two dots.'],
+  ['Lua', ["if hp < 1 do", "  print('game over')", "end"], 0, 'In Lua, if goes with then.'],
+  ['Lua', ["local list = {'a', 'b'}", "print(list[0])"], 1, 'Lua lists start at 1.'],
+  ['Git', ["git add .", "git commit \"fix menu\"", "git push"], 1, 'The message needs -m before it.'],
+  ['Git', ["git switch new-idea", "# new-idea does not exist yet", "git commit -m 'start'"], 0, 'To make a new branch, add -c.'],
+  ['Linux', ["mkdir photos", "cp cat.png photos", "rm photos"], 2, 'rm needs -r to remove a folder.'],
+  ['Linux', ["cd /home/player", "chmod x run.sh", "./run.sh"], 1, 'It is chmod +x.'],
+  ['Linux', ["cat log.txt > grep error"], 0, 'To send text to a command, use | and not >.'],
+];
+export const pairs = [
+  ['ls', 'list files'], ['cd', 'change folder'], ['pwd', 'where am I?'], ['mkdir', 'make a folder'], ['rm', 'delete a file'], ['cat', 'show a file'], ['grep', 'find lines'], ['mv', 'move or rename'], ['chmod', 'change permissions'], ['wc -l', 'count lines'],
+  ['git add', 'choose what to save'], ['git commit', 'save a snapshot'], ['git push', 'send to the server'], ['git clone', 'copy a project'], ['git merge', 'join two branches'], ['git log', 'show history'], ['git stash', 'put work aside'],
+  ['SELECT', 'choose columns'], ['WHERE', 'filter rows'], ['ORDER BY', 'sort rows'], ['GROUP BY', 'one row per group'], ['JOIN', 'connect two tables'], ['COUNT(*)', 'how many rows'], ['DISTINCT', 'no repeats'],
+  ['len( )', 'how long is it?'], ['def', 'make a function'], ['append', 'add to a list'], ['import', 'use a library'], ['const', 'cannot be changed'], ['=== ', 'exactly equal'], ['.map( )', 'change every item'], ['<h1>', 'main heading'], ['<a>', 'a link'], ['padding', 'space inside a box'], ['ipairs', 'walk through a Lua list'], ['nil', 'nothing, in Lua'],
+];
+export const lines = ['ls -la', 'cd photos', 'git status', 'git push', 'print(total)', 'SELECT * FROM menu;', 'git add .', 'import math', 'x = x + 1', 'mkdir work', 'let n = 0;', 'return a + b', 'for i in range(9):', 'WHERE price < 10', 'git commit -m "fix"', '<h1>Hello</h1>', 'color: red;', 'local hp = 100', 'cat notes.txt | wc -l', 'names.append("Mei")', 'ORDER BY total DESC', 'const cat = "Oyen";', 'if hp < 1 then', 'display: flex;', 'git switch -c idea', 'grep error log.txt', 'console.log(n);', 'while true do', 'def greet(name):', 'COUNT(*)'];

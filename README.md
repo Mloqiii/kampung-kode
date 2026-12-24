@@ -1,6 +1,6 @@
 <p align="center"><img src="public/logo.png" alt="Kampung Kode" width="520"></p>
 
-A pixel life game that teaches SQL, Git, Linux and Python. You move to a small Malaysian town with RM20 and a rented room, do real coding jobs, and spend your pay on food, a house, a car and a cat.
+A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, HTML & CSS and Lua. You move to a small Malaysian town with RM20 and a rented room, do real coding jobs, and spend your pay on food, a house, a car and a cat.
 
 ## How to play
 
@@ -8,14 +8,19 @@ A pixel life game that teaches SQL, Git, Linux and Python. You move to a small M
 2. Open **Work** and pick a job. Read the short lesson, then type real code or commands.
 3. Hand it in. You are paid if the result is right, however you got there.
 4. Jobs use energy. Eat at the kopitiam or sleep to get it back. Sleep is always free.
-5. Spend your money, collect achievements and get promoted from Intern to Village legend.
+5. Spend your money, collect achievements and get promoted from Intern to National treasure.
+6. Every job also gives you tickets for the arcade and the lake, and makes your garden grow.
 
-There are 48 jobs, 12 for each skill, from a first `ls` to window functions, rebasing and classes. Each job has three hints. The game saves by itself in your browser, and you can save to a file from your profile.
+There are 84 jobs, 12 for each skill, from a first `ls` to window functions, rebasing, closures and grid layouts. Each job has three hints. Around the jobs there are 79 achievements, 9 friends to make, 5 arcade games, fishing, a garden, pets, hats, 6 homes, a town board with small goals, and music that changes with the day.
+
+The game saves by itself in your browser, and you can save to a file from your profile.
 
 ## How it works
 
 - **SQL** runs on a real SQLite database in the browser ([sql.js](https://github.com/sql-js/sql.js)). Answers are also checked against a second, hidden set of data, so typing the values in does not pass.
 - **Python** is real CPython in the browser ([Pyodide](https://pyodide.org)). It downloads only when you open a Python job.
+- **JavaScript** runs natively in a worker that is thrown away after each run. **Lua** is real Lua 5.4 ([wasmoon](https://github.com/ceifa/wasmoon)).
+- **HTML and CSS** are drawn live in a locked frame with no scripts and no network, and the checks look at the finished page.
 - **Linux and Git** are simulated in `src/engines`, with files, pipes, permissions, commits, merges and remotes.
 - Your code runs in a separate worker that is stopped after 5 seconds. It cannot freeze the page or reach your save.
 - **Rules are separate from drawing.** `src/game/rules.js` takes a state and an action and returns a new state, with no screen, clock or storage. A multiplayer server could run the same file, but it must also check the answers itself.
@@ -23,10 +28,11 @@ There are 48 jobs, 12 for each skill, from a first `ls` to window functions, reb
 | Folder | What is inside |
 |---|---|
 | `src/jobs` | The jobs, their lessons, hints, sample answers and checks |
-| `src/engines` | The terminal, Git, SQL and Python checkers |
+| `src/engines` | The terminal, Git, and a checker for each language |
 | `src/game` | Rules, prices, achievements and saving |
 | `src/draw` | All the pixel art and the logo |
-| `src/ui` | The screens |
+| `src/sound` | The songs and sound effects |
+| `src/ui` | The screens and arcade games |
 
 ## Run it
 
@@ -43,6 +49,6 @@ The tests solve every job with its sample answer, make sure an empty answer fail
 
 ## Credits
 
-All pixel art, including the logo, is original and drawn by code in `src/draw`. No image packs are used. `node scripts/make-logo.mjs` writes the logo files.
+All pixel art, including the logo, is original and drawn by code in `src/draw`. No image packs are used. All music and sound effects are original too, written as notes in `src/sound` and played by the browser. No sound files are used. `node scripts/make-logo.mjs` writes the logo files.
 
-Fonts: Jersey 15, Atkinson Hyperlegible and JetBrains Mono (SIL Open Font License). Pyodide is under the Mozilla Public License 2.0 and sql.js under the MIT License.
+Fonts: Jersey 15, Atkinson Hyperlegible and JetBrains Mono (SIL Open Font License). Pyodide is under the Mozilla Public License 2.0 and sql.js and wasmoon under the MIT License.

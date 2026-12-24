@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { foods, hats, homes, items, friends, things, vehicles } from '../src/game/content.js';
+import { food, hatArt, thing, thingSize, vehicle } from '../src/draw/sprites.js';
+import { item } from '../src/draw/items.js';
+import { pet, petNames } from '../src/draw/pets.js';
+import { homeDraw, places } from '../src/draw/world.js';
+import { drawLiving, drawRoom } from '../src/draw/room.js';
+import { newGame } from '../src/game/rules.js';
+
+const c = new Proxy({}, { get: (_, k) => k === 'fillRect' ? (...n) => assert.ok(n.every(Number.isFinite), n.join()) : () => {}, set: () => true }); // a canvas that only checks numbers
+test('everything in the game has a picture that draws without errors', () => {
+  for (const id of Object.keys(foods)) food[id](c);
+  for (const id of Object.keys(items)) item[id](c);
+  for (const id of Object.keys(homes)) for (const lit of [true, false]) homeDraw[id](c, 0, 90, lit);
+  for (const id of Object.keys(hats)) assert.ok(id === 'none' || hatArt[id], id);
+  for (const id of Object.keys(vehicles)) if (id !== 'walk') vehicle(c, id, 0, 0, {});
+  for (const [id, t] of Object.entries(things)) if (t.where === 'pet') { assert.ok(petNames.includes(id), id); for (const f of [0, 1]) pet(c, id, 0, 0, f); } else { assert.equal(thingSize[id]?.length, 2, id); thing[id](c, 0, 0, 1); }
+  for (const home of Object.keys(homes)) for (const draw of [drawRoom, drawLiving]) draw(c, { ...newGame(), home, things: Object.keys(things), caught: { naga: 1, keli: 2 } }, 'night', 2);
+});
+test('friends walk where no door is in the way', () => {
+  for (const f of Object.values(friends)) for (const p of places) assert.ok(f.to < p.x - p.half || f.from > p.x + p.half, f.name + ' and ' + p.name);
+});
