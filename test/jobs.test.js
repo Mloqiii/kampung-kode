@@ -12,20 +12,28 @@ import { callPython } from '../src/engines/python.js';
 import { callJs } from '../src/engines/js.js';
 import { callLua } from '../src/engines/lua.js';
 import { webGoals, wrap } from '../src/engines/web.js';
+import fs from 'node:fs';
+import ts from 'typescript';
+import JSCPP from 'JSCPP';
+import { callTyped, compileTs } from '../src/engines/ts.js';
+import { callC } from '../src/engines/c.js';
+import { runRegex } from '../src/engines/regex.js';
 import { LuaFactory } from 'wasmoon';
 import { JSDOM } from 'jsdom';
 
 const SQL = await initSqlJs();
-const call = { python: callPython(await loadPyodide({ jsglobals: {} })), js: callJs, lua: callLua(new LuaFactory()) };
+const lib = new URL('../node_modules/typescript/lib/', import.meta.url), make = compileTs(ts, Object.fromEntries(fs.readdirSync(lib).filter(f => /^lib\.(es5|decorators|es201[5-9])/.test(f)).map(f => [f, fs.readFileSync(new URL(f, lib), 'utf8')])));
+const callTs = (code, given, tests) => callTyped(callJs, make(code, given, tests))(code, given, tests);
+const call = { ts: callTs, c: callC(JSCPP), python: callPython(await loadPyodide({ jsglobals: {} })), js: callJs, lua: callLua(new LuaFactory()) };
 const grade = (job, code) => checkCode(call[job.skill], job, code);
 const page = (id, code) => webGoals(jobById[id], new JSDOM(wrap(code)).window);
 const play = (id, cmds) => { const m = newMachine(jobById[id]); const outs = cmds.map(c => run(m, c)); return { m, outs, done: goalsDone(jobById[id], m) }; };
 const wins = (id, ...cmds) => { const r = play(id, cmds); assert.deepEqual(r.done, r.done.map(() => true), `${id}\n${r.outs.map((o, i) => `$ ${cmds[i]}\n${o.out}`).join('')}`); };
 const loses = (id, ...cmds) => assert.ok(play(id, cmds).done.includes(false), `${id} should not pass: ${cmds}`);
 
-test('jobs are complete and spread over four skills and tiers', () => {
-  assert.equal(new Set(jobs.map(j => j.id)).size, 84);
-  for (const s of ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua']) for (const t of [1, 2, 3, 4]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, 3);
+test('jobs are complete and spread over skills and tiers', () => {
+  assert.equal(new Set(jobs.map(j => j.id)).size, 134);
+  for (const s of ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua', 'ts', 'c', 'regex']) for (const t of [1, 2, 3, 4, 5]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, t < 5 ? 3 : ['ts', 'c', 'regex'].includes(s) ? 0 : 2);
   for (const j of jobs) { assert.equal(j.hints.length, 3, j.id); assert.ok(j.learn && j.example && j.brief && j.client, j.id); }
 });
 
@@ -38,6 +46,8 @@ for (const j of jobs) test(`${j.id} ${j.title}: sample answer passes, doing noth
     const r = await grade(j, j.solution); assert.ok(r.ok, r.err ?? r.why);
     assert.equal((await grade(j, j.start)).ok, false);
     assert.equal((await grade({ skill: j.skill, runs: [{ given: {}, out: '' }] }, j.example)).err, undefined, 'example runs');
+  } else if (j.skill === 'regex') {
+    assert.ok(runRegex(j, j.solution, true).ok, runRegex(j, j.solution, true).why); assert.throws(() => runRegex(j, j.start, true), /pattern first/); assert.equal(runRegex(j, 'zzz', true).ok, false); assert.doesNotThrow(() => new RegExp(j.example));
   } else if (j.skill === 'web') {
     assert.deepEqual(page(j.id, j.solution), j.goals.map(() => true)); assert.ok(page(j.id, j.start).includes(false));
   } else {
@@ -93,6 +103,25 @@ test('Python, JavaScript and Lua: other correct answers pass, lazy ones do not',
   await no('lua-1', 'local x = nil\nprint(x.y)', /line 2/);
   await no('lua-1', 'while true do print("aaaaaaaaaa") end', /Too much/);
   await no('lua-2', 'print("Adam has 50 points")', /Mei/);
+});
+
+test('TypeScript, C and Regex: other correct answers pass, lazy ones do not', async () => {
+  const go = async (id, c) => jobById[id].skill === 'regex' ? runRegex(jobById[id], c, true) : grade(jobById[id], c), ok = async (id, c) => { const r = await go(id, c); assert.ok(r.ok, r.err ?? r.why); }, no = async (id, c, re) => { const r = await go(id, c); assert.equal(r.ok, false); assert.match(r.err ?? r.why, re); };
+  await ok('ts-2', 'const addTax = (price: number) => price * 1.1;');
+  await no('ts-2', 'function addTax(price: any) { return price * 1.1; }', /type error/);
+  await no('ts-2', 'function addTax(price) { return price * 1.1; }', /line 1.*any/s);
+  await no('ts-8', 'function first(list: any[]): any { return list[0]; }', /type error/);
+  await ok('ts-4', 'type Dish = { name: string, price: number };\nconst label = ({ name, price }: Dish) => name + " RM" + price;');
+  await no('ts-12', 'class Safe { wrong = 0; constructor(public pin: number) {} open(p: number) { return p === this.pin; } }', /false|type error/);
+  await ok('c-3', 'int boxes(int eggs) { return (eggs + 9) / 10; }');
+  await ok('c-1', '#include <stdio.h>\nint main(void) { puts("Tasik OK"); }');
+  await no('c-1', '#include <stdio.h>\nint main() {\n  printf("Tasik OK\\n")\n}', /Line \d.*;/);
+  await no('c-3', 'int boxes(int eggs) {\n  eggs / 10;\n}', /never returns/);
+  await no('c-5', 'int heaviest(int fish[], int n) { int b = 0; for (int i = 0; i < n; i++) if (fish[i] > b) b = fish[i]; return b; }', /-2/);
+  await no('c-1', '#include <stdio.h>\nint main() { while (1) printf("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); }', /Too much/);
+  await ok('re-2', '[0-9]+'); await ok('re-6', '/colou?r/'); await ok('re-3', '(?:teh|kopi)'); await ok('re-10', '(\\d+)-(\\d\\d)-(\\d\\d)');
+  await no('re-2', '\\d', /lines are right/); await no('re-5', ' cat|^cat', /lines|new line/); await no('re-9', '".*"', /lines are right/);
+  assert.throws(() => runRegex(jobById['re-1'], '(', true), /cannot be read/);
 });
 
 test('HTML and CSS: other correct pages pass, careless ones do not', () => {

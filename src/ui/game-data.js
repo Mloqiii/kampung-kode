@@ -1,5 +1,12 @@
 // Words for the arcade games. In `bugs`, the number is the wrong line, counted from 0.
 export const bugs = [
+  ['TypeScript', ["function half(n: number): number {", "  return n / 2;", "}", "half('ten');"], 3, 'A string is not a number, and TypeScript says so.'],
+  ['TypeScript', ["interface Cat { name: string }", "const c: Cat = { nama: 'Oyen' };", "console.log(c.name);"], 1, 'The part is called name, not nama.'],
+  ['TypeScript', ["type Size = 'S' | 'M';", "const a: Size = 'M';", "const b: Size = 'XL';"], 2, 'XL is not in the list of allowed values.'],
+  ['C', ["#include <stdio.h>", "int main() {", "  printf(\"Hi\\n\")", "  return 0;", "}"], 2, 'There is a semicolon missing.'],
+  ['C', ["int a[3] = {1, 2, 3};", "for (int i = 0; i <= 3; i++) {", "  printf(\"%d\", a[i]);", "}"], 1, 'a[3] does not exist. Use i < 3.'],
+  ['C', ["int x = 5;", "if (x = 3) {", "  printf(\"three\");", "}"], 1, 'One = gives a value. Two compare.'],
+  ['Regex', ["# find a price like 4.50", "\\d+.\\d\\d", "# it also finds 4x50"], 1, 'A dot means any character. Write \\. for a real dot.'],
   ['SQL', ["SELECT name, price", "FORM menu", "WHERE price < 5;"], 1, 'It is FROM, not FORM.'],
   ['SQL', ["SELECT city, COUNT(*)", "FROM customers", "ORDER BY city", "GROUP BY city;"], 3, 'GROUP BY goes before ORDER BY.'],
   ['SQL', ["SELECT *", "FROM orders", "WHERE total = NULL;"], 2, 'Use IS NULL. Nothing is ever equal to NULL.'],
@@ -33,6 +40,6 @@ export const pairs = [
   ['ls', 'list files'], ['cd', 'change folder'], ['pwd', 'where am I?'], ['mkdir', 'make a folder'], ['rm', 'delete a file'], ['cat', 'show a file'], ['grep', 'find lines'], ['mv', 'move or rename'], ['chmod', 'change permissions'], ['wc -l', 'count lines'],
   ['git add', 'choose what to save'], ['git commit', 'save a snapshot'], ['git push', 'send to the server'], ['git clone', 'copy a project'], ['git merge', 'join two branches'], ['git log', 'show history'], ['git stash', 'put work aside'],
   ['SELECT', 'choose columns'], ['WHERE', 'filter rows'], ['ORDER BY', 'sort rows'], ['GROUP BY', 'one row per group'], ['JOIN', 'connect two tables'], ['COUNT(*)', 'how many rows'], ['DISTINCT', 'no repeats'],
-  ['len( )', 'how long is it?'], ['def', 'make a function'], ['append', 'add to a list'], ['import', 'use a library'], ['const', 'cannot be changed'], ['=== ', 'exactly equal'], ['.map( )', 'change every item'], ['<h1>', 'main heading'], ['<a>', 'a link'], ['padding', 'space inside a box'], ['ipairs', 'walk through a Lua list'], ['nil', 'nothing, in Lua'],
+  ['len( )', 'how long is it?'], ['def', 'make a function'], ['append', 'add to a list'], ['import', 'use a library'], ['const', 'cannot be changed'], ['=== ', 'exactly equal'], ['.map( )', 'change every item'], ['<h1>', 'main heading'], ['<a>', 'a link'], ['padding', 'space inside a box'], ['ipairs', 'walk through a Lua list'], ['nil', 'nothing, in Lua'], ['\\d', 'any digit'], ['^', 'start of the line'], ['string[]', 'a list of strings'], ['interface', 'the shape of an object'], ['printf', 'print in C'], ['&x', 'the address of x'], ['tail', 'end of a file'], ['git tag', 'name a release'],
 ];
-export const lines = ['ls -la', 'cd photos', 'git status', 'git push', 'print(total)', 'SELECT * FROM menu;', 'git add .', 'import math', 'x = x + 1', 'mkdir work', 'let n = 0;', 'return a + b', 'for i in range(9):', 'WHERE price < 10', 'git commit -m "fix"', '<h1>Hello</h1>', 'color: red;', 'local hp = 100', 'cat notes.txt | wc -l', 'names.append("Mei")', 'ORDER BY total DESC', 'const cat = "Oyen";', 'if hp < 1 then', 'display: flex;', 'git switch -c idea', 'grep error log.txt', 'console.log(n);', 'while true do', 'def greet(name):', 'COUNT(*)'];
+export const lines = ['let n: number = 5;', 'int main() {', 'printf("hi\\n");', 'type Size = "S" | "M";', '\\d+', '^[A-Z]', 'int a[3];', 'ls -la', 'cd photos', 'git status', 'git push', 'print(total)', 'SELECT * FROM menu;', 'git add .', 'import math', 'x = x + 1', 'mkdir work', 'let n = 0;', 'return a + b', 'for i in range(9):', 'WHERE price < 10', 'git commit -m "fix"', '<h1>Hello</h1>', 'color: red;', 'local hp = 100', 'cat notes.txt | wc -l', 'names.append("Mei")', 'ORDER BY total DESC', 'const cat = "Oyen";', 'if hp < 1 then', 'display: flex;', 'git switch -c idea', 'grep error log.txt', 'console.log(n);', 'while true do', 'def greet(name):', 'COUNT(*)'];

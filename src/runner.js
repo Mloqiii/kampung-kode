@@ -3,7 +3,12 @@ const LIMIT = 5000, START = 90000; // Python is a big download on a slow line
 const pool = {};
 let next = 0;
 
-export function ask(kind, data) {
+export async function ask(kind, data) {
+  if (kind !== 'ts') return send(kind, data);
+  const made = await send('tsc', data); // TypeScript: check the types here, then run the result like any JavaScript
+  return data ? send('js', { ...data, made }) : null;
+}
+function send(kind, data) {
   const id = ++next, p = kind === 'js' ? open(kind) : pool[kind] ??= open(kind); // player JavaScript could leave a mess behind, so every run gets its own worker
   return new Promise((ok, fail) => { p.wait.set(id, { ok, fail, timer: setTimeout(() => p.stop('The practice computer took too long to start. Check your connection and try again.'), START) }); p.worker.postMessage({ id, kind, data, base: new URL('./', document.baseURI).href }); });
 }

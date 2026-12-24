@@ -96,3 +96,4 @@ export default [
     hints: ['Start with grep failed auth.log and look at the pieces between spaces.', "The address is piece 3: cut -d' ' -f3. sort -u sorts and removes repeats.", "grep ____ auth.log | cut -d' ' -f____ | sort ____ > blocked.txt"],
     solution: ["grep failed auth.log | cut -d' ' -f3 | sort -u > blocked.txt"] },
 ];
+export { data, H, lines, same };

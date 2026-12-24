@@ -1,7 +1,7 @@
 {
   "name": "kampung-kode",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "python-files": "node scripts/copy-python.mjs",
@@ -16,8 +16,10 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@fontsource/jersey-15": "^5.3.1",
+    "JSCPP": "^2.0.9",
     "pyodide": "^314.0.8",
     "sql.js": "^1.17.0",
+    "typescript": "^5.9.3",
     "wasmoon": "^1.16.0"
   },
   "devDependencies": {

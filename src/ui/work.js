@@ -3,15 +3,15 @@ import { ask } from '../runner.js';
 import { goalsDone, jobById, newMachine, skills } from '../jobs/index.js';
 import { sqlTables } from '../jobs/sql.js';
 import { base, commands, HOME, isDir, parent, resolve } from '../engines/shell.js';
-import { tiers } from '../game/content.js';
+import { levelAt, levelOf, tiers } from '../game/content.js';
 import { freeHints, payFor } from '../game/rules.js';
 import { webGoals, wrap } from '../engines/web.js';
 import { confetti, esc, head, rm } from './bits.js';
 
 const drafts = new Map(); // unfinished code or terminal, kept until the page closes
 const straight = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/\u2014/g, '--'); // phones like curly quotes
-const indent = { python: [4, /:\s*$/], js: [2, /[{([]\s*$/], lua: [2, /\b(then|do|else|repeat)\s*$|\bfunction\b.*\)\s*$/], web: [2, /<[a-z][^/>]*>\s*$|\{\s*$/] };
-const chips = { js: ['  ', '(', ')', '{', '}', '[', ']', '=>', '=', "'", '`', '${', '.', ';', 'return '], lua: ['  ', '(', ')', '{', '}', '[', ']', '=', '..', "'", 'local ', 'then', 'end', 'return '], web: ['  ', '<', '>', '/', '=', '"', '{', '}', ':', ';', '.', '-'], sql: ['SELECT ', '* ', 'FROM ', 'WHERE ', 'JOIN ', 'ON ', 'GROUP BY ', 'ORDER BY ', '=', '<', '>', "'", '%', '(', ')', ';'], python: ['    ', '(', ')', ':', '=', "'", '"', '[', ']', '{', '}', '_', '.', '>', 'return '], terminal: ['Tab', '↑', 'ls', 'cat ', 'git ', '|', '>', '-', '/', '.', '*', "'", '"', '_', '&&'] };
+const indent = { python: [4, /:\s*$/], js: [2, /[{([]\s*$/], ts: [2, /[{([]\s*$/], c: [4, /[{([]\s*$/], lua: [2, /\b(then|do|else|repeat)\s*$|\bfunction\b.*\)\s*$/], web: [2, /<[a-z][^/>]*>\s*$|\{\s*$/] };
+const chips = { ts: ['  ', '(', ')', '{', '}', '[', ']', ': ', '=>', '=', '|', '<', '>', "'", '`', '${', ';', 'return '], c: ['    ', '(', ')', '{', '}', '[', ']', '"', ';', '=', '%d', '\\n', '&', '*', '+', 'return '], regex: ['\\d', '\\w', '\\b', '\\s', '[', ']', '(', ')', '+', '*', '?', '{', '}', '^', '$', '|', '.', '\\'], js: ['  ', '(', ')', '{', '}', '[', ']', '=>', '=', "'", '`', '${', '.', ';', 'return '], lua: ['  ', '(', ')', '{', '}', '[', ']', '=', '..', "'", 'local ', 'then', 'end', 'return '], web: ['  ', '<', '>', '/', '=', '"', '{', '}', ':', ';', '.', '-'], sql: ['SELECT ', '* ', 'FROM ', 'WHERE ', 'JOIN ', 'ON ', 'GROUP BY ', 'ORDER BY ', '=', '<', '>', "'", '%', '(', ')', ';'], python: ['    ', '(', ')', ':', '=', "'", '"', '[', ']', '{', '}', '_', '.', '>', 'return '], terminal: ['Tab', '↑', 'ls', 'cat ', 'git ', '|', '>', '-', '/', '.', '*', "'", '"', '_', '&&'] };
 
 export class Work {
   constructor(el, game) { this.el = el; this.game = game; el.addEventListener('click', e => this.click(e)); el.addEventListener('close', () => { if (el.open) return; /* already reopened */ this.job = null; game.closed(); }); el.addEventListener('keydown', e => this.keys(e)); }
@@ -22,15 +22,15 @@ export class Work {
     const job = this.job = jobById[id];
     this.kind = this.terminal ? 'terminal' : job.skill; this.solved = false; this.busy = false; this.token = {};
     if (!this.terminal && !this.web && this.kind !== 'js') ask(this.kind).catch(() => {}); // warm up while the player reads
-    this.el.innerHTML = head(esc(job.title), `${skills[job.skill]}, ${tiers[job.tier].name.toLowerCase()} job for ${esc(job.client)}`) + `<div class="desk">
-      <section class="brief" aria-label="The job"><p class="ask">${esc(job.brief)}</p><div id="given"></div>
+    this.el.innerHTML = head(esc(job.title), `${skills[job.skill]}, ${tiers[job.tier].name.toLowerCase()} job`, 'jobs') + `<div class="desk">
+      <section class="brief" aria-label="The job"><div class="client"><canvas class="art art-client" data-art="client" data-id="${esc(job.client)}" aria-hidden="true"></canvas><p class="ask says"><b>${esc(job.client)}</b>${esc(job.brief)}</p></div><div id="given"></div>
         <details class="learn" ${this.game.state.done[id] ? '' : 'open'}><summary>How it works</summary><p>${esc(job.learn)}</p><pre>${esc(job.example)}</pre></details><div id="hints"></div></section>
       <section class="tool ${this.kind}" aria-label="Your work">${this.terminal ? `<div id="screen" tabindex="0" aria-label="Terminal output" role="log"></div><form id="prompt"><label for="line" id="ps"></label><input id="line" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Type a command"></form>`
         : `<textarea id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type your ${skills[job.skill]} here" aria-describedby="tabnote"></textarea><p id="tabnote" class="sr">${indent[job.skill] ? 'Tab adds spaces. Press Escape, then Tab, to leave the box.' : ''}</p>${this.web ? '<iframe id="page" title="Your page" sandbox="allow-same-origin" inert></iframe>' : ''}`}
         <div class="chips" aria-label="Quick keys">${chips[this.kind].map(c => `<button type="button" data-chip="${esc(c)}">${!c.trim() ? 'indent' : esc(c.trim())}</button>`).join('')}</div>
         <div class="row actions">${this.terminal || this.web ? '<button data-restart>Start again</button>' : '<button data-run>Run</button>'}<button class="big" data-hand ${this.terminal || this.web ? 'disabled' : ''}>Hand in</button><small class="keys">${this.terminal ? 'Tab finishes names. The up arrow brings back old commands.' : this.web ? 'Your page shows up as you type.' : 'Ctrl + Enter runs your code.'}</small></div>
         <div id="result" aria-live="polite"></div></section></div>`;
-    this.hints();
+    this.game.paint(this.el); this.hints();
     if (this.terminal) this.restart(drafts.get(id));
     else { const c = this.$('#code'); c.value = drafts.get(id) ?? job.start ?? ''; if (this.web) { this.goals(job.goals.map(() => false)); this.show(); } else this.given(); }
     if (!this.el.open) this.el.showModal();
@@ -42,7 +42,8 @@ export class Work {
   given() {
     const j = this.job; let h = '';
     if (j.skill === 'sql') h = `<h3>Tables</h3><ul class="tables">${sqlTables.map(([t, c]) => `<li><button data-peek="${t}">${t}</button> <span>${c}</span></li>`).join('')}</ul>${j.cols ? `<p>Columns, in order: ${esc(j.cols)}</p>` : ''}`;
-    if (j.runs?.[0] && Object.keys(j.runs[0].given).length) h = `<h3>Already set for you</h3><pre>${Object.entries(j.runs[0].given).map(([k, v]) => `${k} = ${esc(JSON.stringify(v))}`).join('\n')}</pre>`;
+    if (j.skill === 'regex') h = `<h3>Lines to search</h3>${table({ cols: ['Line', 'Find this'], rows: j.lines.map(([l, w]) => [l, w.join('  |  ') || 'nothing']) }, true)}`;
+    if (j.runs?.[0] && Object.keys(j.runs[0].given).length) h = `<h3>Already set for you</h3><pre>${Object.entries(j.runs[0].given).map(([k, v]) => `${k} = ${esc(j.skill === 'c' && Array.isArray(v) ? `{${v.join(', ')}}` : JSON.stringify(v))}`).join('\n')}</pre>`;
     this.$('#given').innerHTML = h;
   }
   hints() {
@@ -64,7 +65,7 @@ export class Work {
     if (this.busy || this.solved || this.web) return;
     const code = straight(this.$('#code').value), token = this.token, box = this.$('#result');
     this.busy = true;
-    const slow = setTimeout(() => { if (token === this.token) box.innerHTML = `<p class="note">${this.kind === 'python' ? 'Starting real Python. The first time takes a few seconds (about 6 MB).' : this.kind === 'sql' ? 'Opening the database…' : 'Starting…'}</p>`; }, 250);
+    const slow = setTimeout(() => { if (token === this.token) box.innerHTML = `<p class="note">${this.kind === 'python' ? 'Starting real Python. The first time takes a few seconds (about 6 MB).' : this.kind === 'ts' ? 'Starting the TypeScript checker. The first time takes a few seconds.' : this.kind === 'sql' ? 'Opening the database…' : 'Starting…'}</p>`; }, 250);
     let r;
     try { r = await ask(this.kind, { job: this.job.id, code, check }); } catch (e) { r = { err: e.message }; }
     clearTimeout(slow);
@@ -127,12 +128,12 @@ export class Work {
 
   /* ---------- finished ---------- */
   win() {
-    const { pay, lines } = payFor(this.game.state, this.job), news = this.game.do({ type: 'finishJob', job: this.job.id });
+    const { pay, lines } = payFor(this.game.state, this.job), before = this.game.state.xp, news = this.game.do({ type: 'finishJob', job: this.job.id });
     if (!news) return;
     this.solved = true; drafts.delete(this.job.id); this.game.sound(news.some(n => n.type === 'promoted') ? 'promoted' : 'win');
-    const more = news.filter(n => ['streak', 'unlocked', 'promoted'].includes(n.type)).map(n => ({ streak: `Daily streak: ${n.count}. Extra ${rm(n.gift ?? 0)}.`, unlocked: `New ${n.tier} ${n.skill} jobs are open.`, promoted: `Promoted to ${n.name}! Bonus ${rm(n.bonus ?? 0)}.` })[n.type]).filter(Boolean), next = this.game.nextJob(this.job);
+    const xp = this.game.state.xp, lv = levelOf(xp), more = news.filter(n => ['shops', 'level', 'streak', 'unlocked', 'promoted'].includes(n.type)).map(n => ({ shops: `Your businesses paid ${rm(n.pay ?? 0)}.`, level: `Level ${n.level}! You got a talent point and a full rest.`, streak: `Daily streak: ${n.count}. Extra ${rm(n.gift ?? 0)}.`, unlocked: `New ${n.tier} ${n.skill} jobs are open.`, promoted: `Promoted to ${n.name}! Bonus ${rm(n.bonus ?? 0)}.` })[n.type]).filter(Boolean), next = this.game.nextJob(this.job);
     const box = document.createElement('div'); box.className = 'win';
-    box.innerHTML = `<div role="alertdialog" aria-labelledby="won"><h3 id="won">Job done! You earned ${rm(pay)}</h3><ul class="slip">${lines.map(([t, v]) => `<li><span>${esc(t)}</span><span>${v < 0 ? '−' : '+'}${rm(Math.abs(v))}</span></li>`).join('')}</ul>${more.map(m => `<p class="note good">${esc(m)}</p>`).join('')}
+    box.innerHTML = `<div role="alertdialog" aria-labelledby="won"><h3 id="won">Job done! You earned ${rm(pay)}</h3><ul class="slip">${lines.map(([t, v]) => `<li><span>${esc(t)}</span><span>${v < 0 ? '−' : '+'}${rm(Math.abs(v))}</span></li>`).join('')}</ul><p class="gain">+${xp - before} XP <progress value="${xp - levelAt(lv)}" max="${levelAt(lv + 1) - levelAt(lv)}"></progress> Level ${lv}</p>${more.map(m => `<p class="note good">${esc(m)}</p>`).join('')}
       <details><summary>Compare with our answer</summary><pre>${esc([this.job.solution].flat().join('\n'))}</pre><p>Yours can look different. If the result is right, it is right.</p></details>
       <div class="row">${next ? `<button class="big" data-next="${next.id}">Next: ${esc(next.title)}</button>` : ''}<button data-close>Back to town</button></div></div>`;
     this.el.append(box); confetti(box); box.querySelector('button').focus();
@@ -176,4 +177,4 @@ export class Work {
   }
 }
 const lost = w => !goalsDone(w.job, w.m).every(Boolean);
-const table = t => `<div class="scroll" tabindex="0"><table><thead><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.slice(0, 50).map(r => `<tr>${r.map(v => `<td>${v === null ? '<i>NULL</i>' : esc(typeof v === 'number' ? Math.round(v * 100) / 100 : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="dim">${t.rows.length} row${t.rows.length === 1 ? '' : 's'}${t.rows.length > 50 ? ', first 50 shown' : ''}</p>`;
+const table = (t, plain) => `<div class="scroll" tabindex="0"><table><thead><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.slice(0, 50).map(r => `<tr>${r.map(v => `<td>${v === null ? '<i>NULL</i>' : esc(typeof v === 'number' ? Math.round(v * 100) / 100 : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${plain ? '' : `<p class="dim">${t.rows.length} row${t.rows.length === 1 ? '' : 's'}${t.rows.length > 50 ? ', first 50 shown' : ''}</p>`}`;

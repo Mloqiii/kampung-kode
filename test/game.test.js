@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { act, canTalk, heartsOf, prizeFor, eventOf, energyCost, isOpen, newGame, nextRank, payFor, price } from '../src/game/rules.js';
-import { achievements, crops, events, fish, foods, friends, games, hats, homes, items, outfits, quests, things, vehicles } from '../src/game/content.js';
+import { act, canTalk, digSpot, points, sellPrice, towerPay, heartsOf, prizeFor, eventOf, energyCost, isOpen, newGame, nextRank, payFor, price } from '../src/game/rules.js';
+import { achievements, crops, dishes, events, finds, fish, levelAt, levelOf, monsters, shops, SIZE, STEPS, talents, foods, friends, games, hats, homes, items, outfits, quests, things, vehicles } from '../src/game/content.js';
 import { clean, KEY, load, save } from '../src/game/save.js';
 import { jobs, jobById } from '../src/jobs/index.js';
 
@@ -71,15 +71,15 @@ test('daily job: double pay once, gentle streak, no trick with the clock', () =>
 });
 test('a full playthrough unlocks every job, reaches the top rank and pays for a good life', () => {
   let s = newGame({ seed: 9 });
-  for (const tier of [1, 2, 3, 4]) for (const j of jobs.filter(x => x.tier === tier)) { if (s.energy < 25) s = go(s, { type: 'sleep' }); s = go(s, finish(j.id)); }
+  for (const tier of [1, 2, 3, 4, 5]) for (const j of jobs.filter(x => x.tier === tier)) { if (s.energy < 30) s = go(s, { type: 'sleep' }); s = go(s, finish(j.id)); }
   assert.equal(nextRank(s), null); assert.ok(s.badges.includes('all'));
   assert.ok(s.stats.earned > homes.kampung.price + homes.terrace.price + vehicles.hatchback.price, `earned ${s.stats.earned}`);
-  assert.ok(s.stats.earned < 80000);
+  assert.ok(s.stats.earned < 120000);
 });
 test('every achievement can be earned', () => {
   const s = rich({ energy: 100 });
-  Object.assign(s, { done: Object.fromEntries(jobs.map(j => [j.id, 1])), rank: 5, homes: Object.keys(homes), vehicles: Object.keys(vehicles), things: Object.keys(things), eaten: Object.fromEntries(Object.keys(foods).map(f => [f, 4])), rank: 7, day: 40, hats: Object.keys(hats), outfits: Object.keys(outfits),
-    caught: Object.fromEntries(Object.keys(fish).map(f => [f, 9])), grown: Object.fromEntries(Object.keys(crops).map(f => [f, 9])), friends: Object.fromEntries(Object.keys(friends).map(f => [f, 30])), best: Object.fromEntries(Object.keys(games).map(g => [g, 500])) });
+  Object.assign(s, { done: Object.fromEntries(jobs.map(j => [j.id, 1])), rank: 5, homes: Object.keys(homes), vehicles: Object.keys(vehicles), things: Object.keys(things), eaten: Object.fromEntries(Object.keys(foods).map(f => [f, 4])), rank: 9, day: 140, xp: 5000, tower: monsters.length, talents: { pro: STEPS }, shops: Object.fromEntries(Object.keys(shops).map(k => [k, SIZE])), cooked: Object.fromEntries(Object.keys(dishes).map(k => [k, 4])), found: Object.fromEntries(Object.keys(finds).map(k => [k, 4])), hats: Object.keys(hats), outfits: Object.keys(outfits),
+    caught: Object.fromEntries(Object.keys(fish).map(f => [f, 9])), grown: Object.fromEntries(Object.keys(crops).map(f => [f, 19])), friends: Object.fromEntries(Object.keys(friends).map(f => [f, 30])), best: Object.fromEntries(Object.keys(games).map(g => [g, 500])) });
   for (const k of Object.keys(s.stats)) s.stats[k] = 1e5;
   const got = go(s, { type: 'sleep' }).badges; assert.deepEqual(achievements.filter(a => !got.includes(a.id)).map(a => a.id), []);
 });
@@ -89,7 +89,7 @@ test('promotion needs any four skills, not every skill', () => {
   assert.equal(go(s, finish('git-1')).rank, 1);
 });
 test('jobs earn tickets and a hot streak; a shown answer ends the streak', () => {
-  let s = go(rich(), finish('sql-1'), finish('git-1'), finish('lin-1')); assert.equal(s.tickets, 8); assert.equal(s.combo, 3);
+  let s = go(rich({ quests: [{ id: 'chat', from: 0, done: false }] }), finish('sql-1'), finish('git-1'), finish('lin-1')); assert.equal(s.tickets, 8); assert.equal(s.combo, 3);
   assert.equal(payFor(s, jobById['py-1']).pay, 66);
   s = go({ ...s, tickets: 12 }, { type: 'hint', job: 'py-1' }, { type: 'hint', job: 'py-1' }, { type: 'hint', job: 'py-1' }, { type: 'showAnswer', job: 'py-1' }, finish('py-1')); assert.equal(s.combo, 0); assert.equal(s.tickets, 12);
 });
@@ -135,7 +135,7 @@ test('a save from the first version of the game still opens with everything in i
 const box = () => { const d = new Map(); return { getItem: k => d.get(k) ?? null, setItem: (k, v) => d.set(k, v) }; };
 test('saving and loading gives back exactly the same game', () => {
   const b = box(); assert.equal(load(b), null);
-  const s = go(rich(), { type: 'visit', date: '2026-01-01' }, { type: 'hint', job: 'git-1' }, { type: 'failTry', job: 'git-1' }, finish('sql-1'), { type: 'buy', kind: 'home', id: 'terrace' }, { type: 'buy', kind: 'vehicle', id: 'sports' }, { type: 'buy', kind: 'thing', id: 'coffee' }, { type: 'eat', id: 'teh' }, { type: 'plant', plot: 1, id: 'nanas' }, { type: 'fish', quality: 1 }, { type: 'play', game: 'bugs', score: 4 }, { type: 'chat', id: 'mei' }, { type: 'buy', kind: 'outfit', id: 'batik' }, { type: 'sleep' });
+  const s = go(rich(), { type: 'visit', date: '2026-01-01' }, { type: 'hint', job: 'git-1' }, { type: 'failTry', job: 'git-1' }, finish('sql-1'), { type: 'buy', kind: 'home', id: 'terrace' }, { type: 'buy', kind: 'vehicle', id: 'sports' }, { type: 'buy', kind: 'thing', id: 'coffee' }, { type: 'eat', id: 'teh' }, { type: 'plant', plot: 1, id: 'nanas' }, { type: 'fish', quality: 1 }, { type: 'play', game: 'bugs', score: 4 }, { type: 'chat', id: 'mei' }, { type: 'buy', kind: 'outfit', id: 'batik' }, { type: 'invest', id: 'dobi' }, { type: 'dig' }, { type: 'tower', floor: 1 }, finish('sql-2'), finish('git-1'), { type: 'learn', id: 'kind' }, { type: 'sleep' });
   assert.ok(save(b, s)); assert.deepEqual(load(b), s);
   assert.equal(save({ setItem() { throw new Error('full'); } }, s), false);
 });
@@ -145,4 +145,36 @@ test('damaged saves are kept aside, and strange values are cleaned', () => {
   const s = clean({ version: 1, name: '<b>'.repeat(20), money: -5, energy: NaN, day: 0, home: 'bungalow', things: ['cat', 'cat', 'nope', '__proto__'], done: { 'sql-1': 2, evil: 1 }, look: { hair: 99 }, stats: null });
   assert.equal(s.money, 0); assert.equal(s.energy, 80); assert.equal(s.home, 'room'); assert.deepEqual(s.things, ['cat']); assert.deepEqual(s.done, { 'sql-1': 2 }); assert.equal(s.name.length, 16); assert.equal(s.look.hair, 4);
   assert.doesNotThrow(() => go(s, { type: 'sleep' }));
+});
+
+test('levels give talent points, a full rest, and talents do what they say', () => {
+  for (let l = 1; l < 30; l++) { assert.equal(levelOf(levelAt(l)), l); if (l > 1) assert.equal(levelOf(levelAt(l) - 1), l - 1); }
+  const r = act({ ...newGame(), xp: 25, energy: 20 }, finish('sql-1')); assert.ok(r.news.some(n => n.type === 'level' && n.level === 2)); assert.equal(r.state.energy, 80); assert.equal(points(r.state), 1);
+  let s = go(r.state, { type: 'learn', id: 'stamina' }); assert.equal(energyCost(s, jobById['sql-2']), 7); assert.throws(() => go(s, { type: 'learn', id: 'pro' }), /no talent points/); assert.throws(() => go(rich(), { type: 'learn', id: 'toString' }), /No such talent/);
+  s = rich({ xp: 5000, badges: achievements.map(a => a.id), talents: { pro: 3, bargain: 2, green: 1 } }); assert.throws(() => go(s, { type: 'learn', id: 'pro' }), /already know/); assert.equal(payFor(s, jobById['sql-1']).pay, 67); assert.equal(price(s, 'vehicle', 'bicycle'), 138); assert.equal(sellPrice(s, 'orkid'), 792);
+  s = go(s, { type: 'forget' }); assert.deepEqual(s.talents, {}); assert.equal(s.money, 1e6 - 100); assert.throws(() => go(s, { type: 'forget' }), /nothing to change/);
+  for (const t of Object.keys(talents)) assert.doesNotThrow(() => go(rich({ xp: 100 }), { type: 'learn', id: t }));
+});
+test('cooking uses what is in the bag; every dish is worth more than its parts and can be eaten, sold or given', () => {
+  assert.throws(() => go(rich(), { type: 'cook', id: 'sambal' }), /missing/); let s = go(rich({ bag: { kangkung: 1, cili: 3 } }), { type: 'cook', id: 'sambal' }); assert.deepEqual(s.bag, { cili: 2, sambal: 1 }); assert.equal(s.cooked.sambal, 1);
+  const r = act({ ...s, energy: 10 }, { type: 'eatDish', id: 'sambal' }); assert.equal(r.state.energy, 45); assert.equal(r.state.fed, 5); assert.equal(r.state.bag.sambal, undefined); assert.throws(() => go(r.state, { type: 'eatDish', id: 'sambal' }), /do not have/);
+  s = go(s, { type: 'gift', id: 'mat', item: 'sambal' }); assert.equal(s.friends.mat, 4); assert.equal(s.stats.homemade, 1);
+  for (const d of Object.values(dishes)) assert.ok(d.sell > Object.entries(d.needs).reduce((a, [i, k]) => a + items[i].sell * k, 0), d.name);
+});
+test('businesses pay after every job, grow to size 3 and never pay for sleeping', () => {
+  let s = go(rich(), { type: 'invest', id: 'goreng' }, { type: 'invest', id: 'goreng' }); const m = s.money, r = act(s, finish('sql-1')); assert.ok(r.news.some(n => n.type === 'shops' && n.pay === 28)); assert.ok(r.state.money >= m + 60 + 28); assert.equal(r.state.stats.shopEarned, 28);
+  s = go(s, { type: 'invest', id: 'goreng' }); assert.throws(() => go(s, { type: 'invest', id: 'goreng' }), /cannot grow/); assert.equal(go({ ...s, badges: [...s.badges, 'bizmax'] }, { type: 'sleep' }).money, s.money); assert.throws(() => go(newGame(), { type: 'invest', id: 'app' }), /more/);
+});
+test('the Bug tower opens floor by floor; the first win pays most, later wins need a ticket', () => {
+  let s = rich({ tickets: 1 }); assert.throws(() => go(s, { type: 'tower', floor: 2 }), /not reached/); for (const bad of [0, -1, 1.5, '1', 99]) assert.throws(() => go(s, { type: 'tower', floor: bad }), /not reached/);
+  const r = act(s, { type: 'tower', floor: 1, unhurt: true }), w = r.news.find(n => n.type === 'beat'); assert.deepEqual([w.first, w.pay, w.xp], [true, 75, 6]); s = r.state; assert.equal(s.tower, 1); assert.equal(s.tickets, 1); assert.equal(s.stats.unhurt, 1);
+  assert.equal(towerPay(s, 1), 19); s = go(s, { type: 'tower', floor: 1 }); assert.equal(s.tickets, 0); assert.equal(act(s, { type: 'tower', floor: 1 }).news.find(n => n.type === 'beat').pay, 0);
+});
+test('one treasure a day, in a place you can reach, and all of them can be found', () => {
+  let s = rich(); const at = digSpot(s, 40, 1500); assert.ok(at >= 40 && at < 1500); s = go(s, { type: 'dig' }); assert.equal(digSpot(s, 40, 1500), null); assert.throws(() => go(s, { type: 'dig' }), /tomorrow/);
+  for (let i = 0; i < 900; i++) s = go(s, { type: 'sleep' }, { type: 'dig' }); assert.equal(Object.keys(s.found).length, Object.keys(finds).length);
+});
+test('strange values in the new parts of a save are cleaned', () => {
+  const s = clean({ ...newGame(), xp: 40, talents: { pro: 9, evil: 3 }, shops: { goreng: 50, x: 1 }, tower: 999, cooked: 'x', found: { tiara: 2, __proto__: 1 } }); assert.deepEqual(s.talents, {}); assert.deepEqual(s.shops, { goreng: 3 }); assert.equal(s.tower, monsters.length); assert.deepEqual(s.cooked, {}); assert.deepEqual(s.found, { tiara: 2 });
+  const old = newGame({ seed: 4 }); for (const k of ['talents', 'shops', 'cooked', 'found', 'tower', 'dug']) delete old[k]; for (const k of ['master', 'fights', 'planted', 'shopEarned']) delete old.stats[k]; assert.deepEqual(clean(old), newGame({ seed: 4 })); // a save from version 2
 });

@@ -3,13 +3,13 @@ import { P, disc, person, rect } from '../draw/sprites.js';
 import { bugs, lines, pairs } from './game-data.js';
 import { esc } from './bits.js';
 
-const mixed = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const mixed = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const bar = (left, right) => `<div class="score"><span id="pts">${left}</span><span id="left">${right}</span></div>`;
 function clock(box, seconds, end) { // a countdown that knows how to stop
   const c = { left: seconds, tick: 0 }; const show = () => { const e = box.querySelector('#left'); if (e) e.textContent = `${Math.max(0, Math.ceil(c.left))} s left`; };
   let then = performance.now(); c.tick = setInterval(() => { const now = performance.now(); c.left -= Math.min(0.5, (now - then) / 1000); then = now; show(); if (c.left <= 0) { clearInterval(c.tick); end(); } }, 100); show(); return c;
 }
-function stage(box, w, h, label, draw, keys) { // a pixel screen with a loop and keys
+export function stage(box, w, h, label, draw, keys) { // a pixel screen with a loop and keys
   box.insertAdjacentHTML('beforeend', `<canvas class="stage" width="${w}" height="${h}" tabindex="0" role="img" aria-label="${label}"></canvas>`);
   const el = box.querySelector('.stage'), c = el.getContext('2d'); let id, last = performance.now(), alive = true;
   const down = e => { if (keys(e.key, true)) e.preventDefault(); }, up = e => keys(e.key, false);
@@ -88,6 +88,44 @@ export const run = {
     }, (k, on) => { const d = KEY[k] ?? KEY[k.toLowerCase?.()]; if (d) on ? held.add(d) : held.delete(d); return !!d; });
     const to = e => { const r = g.el.getBoundingClientRect(); aim = (e.clientX - r.left) / r.width * W; }; g.el.onpointerdown = e => { to(e); g.el.setPointerCapture(e.pointerId); }; g.el.onpointermove = e => { if (e.pointerType === 'mouse' || e.buttons) to(e); };
     return g.stop;
+  },
+  bytes(box, { sound, end }) { // slide and join, like the famous game with 2048
+    const N = 4, g = Array(16).fill(0), KEY = { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' }, HUE = ['#e7f3ee', '#fff2c4', '#ffd768', '#ffc531', '#f0a03a', '#f0873a', '#e0383e', '#c0467e', '#8d55c7', '#2f6fd0', '#1f9d6b', '#20204a']; let score = 0, done = false, wait;
+    const add = () => { const free = g.flatMap((v, i) => v ? [] : [i]); if (free.length) g[free[Math.floor(Math.random() * free.length)]] = Math.random() < 0.9 ? 1 : 2; };
+    const lane = (d, i) => Array.from({ length: N }, (_, k) => d === 'left' ? i * N + k : d === 'right' ? i * N + 3 - k : d === 'up' ? k * N + i : (3 - k) * N + i);
+    const slide = (d, dry) => { let moved = false, gain = 0; for (let i = 0; i < N; i++) { const at = lane(d, i), was = at.map(k => g[k]), v = was.filter(Boolean), out = []; while (v.length) { const a = v.shift(); if (v[0] === a) { v.shift(); out.push(a + 1); gain += 2 ** (a + 1); } else out.push(a); } while (out.length < N) out.push(0); if (out.some((x, k) => x !== was[k])) { moved = true; if (!dry) at.forEach((k, j) => { g[k] = out[j]; }); } } return moved && { gain }; };
+    box.innerHTML = `${bar('0 points', '')}<div class="bytes" tabindex="0" role="group" aria-label="Number tiles. Slide them with the arrow keys."></div><p>Arrow keys or swipe. Two equal numbers become one.</p><div class="row"><button data-stop>Stop here</button></div>`; const el = box.querySelector('.bytes');
+    const show = () => { el.innerHTML = g.map(v => `<span style="background:${HUE[Math.min(11, v)]};color:${v > 5 ? '#fff' : '#20204a'}">${v ? 2 ** v : ''}</span>`).join(''); box.querySelector('#pts').textContent = `${Math.floor(score / 10)} points`; };
+    const over = () => { if (!done) { done = true; clearInterval(time.tick); wait = setTimeout(() => end(Math.floor(score / 10)), 600); } }, time = clock(box, 120, over);
+    const go = d => { if (done) return; const r = slide(d); if (!r) return; score += r.gain; sound(r.gain ? 'coin' : 'flip'); add(); show(); if (!['up', 'down', 'left', 'right'].some(x => slide(x, true))) { sound('hit'); over(); } };
+    const down = e => { const d = KEY[e.key] ?? KEY[e.key.toLowerCase?.()]; if (d) { e.preventDefault(); go(d); } }; addEventListener('keydown', down); let from; el.onpointerdown = e => { from = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }; el.onpointermove = e => { if (!from) return; const x = e.clientX - from[0], y = e.clientY - from[1]; if (Math.hypot(x, y) > 28) { from = null; go(Math.abs(x) > Math.abs(y) ? x > 0 ? 'right' : 'left' : y > 0 ? 'down' : 'up'); } }; el.onpointerup = el.onpointercancel = () => { from = null; };
+    box.querySelector('[data-stop]').onclick = over; add(); add(); show(); el.focus(); return () => { clearInterval(time.tick); clearTimeout(wait); removeEventListener('keydown', down); };
+  },
+  raga(box, { sound, end, look }) {
+    const W = 180, H = 130, held = new Set(), KEY = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }; let x = 90, aim = null, score = 0, over = 0, kick = 0; const b = { x: 90, y: 20, u: 12, v: 0 };
+    box.innerHTML = bar('0 kicks', 'Arrow keys, or touch');
+    const g = stage(box, W, H, 'Keep the ball in the air', (c, dt, now) => {
+      if (over && (over -= dt) <= 0) return end(score); const dir = (held.has(1) ? 1 : 0) - (held.has(-1) ? 1 : 0); if (!over) { if (dir) { x += dir * 120 * dt; aim = null; } else if (aim !== null) x += Math.sign(aim - x) * Math.min(Math.abs(aim - x), 170 * dt); } x = Math.max(10, Math.min(W - 10, x)); kick -= dt;
+      if (!over) { b.v += (150 + Math.min(130, score * 5)) * dt; b.x += b.u * dt; b.y += b.v * dt; if (b.x < 5 || b.x > W - 5) { b.u *= -1; b.x = Math.max(5, Math.min(W - 5, b.x)); } if (b.v > 0 && b.y > H - 30 && b.y < H - 16 && Math.abs(b.x - x) < 13) { score++; kick = 0.18; b.v = -Math.sqrt(2 * (150 + Math.min(130, score * 5)) * (62 + Math.random() * 22)); b.u = Math.max(-75, Math.min(75, (b.x - x) * 3 + (Math.random() - 0.5) * (30 + score * 3))); sound('bounce'); box.querySelector('#pts').textContent = `${score} kick${score > 1 ? 's' : ''}`; } if (b.y > H - 12) { over = 1; b.y = H - 12; sound('hit'); } }
+      rect(c, 0, 0, W, 60, '#9bdcf2'); rect(c, 0, 60, W, 30, '#5fb08a'); for (let i = 0; i < 6; i++) { disc(c, 14 + i * 32, 62, 11, i % 2 ? '#3f8f70' : '#4b9f7c'); } rect(c, 0, 84, W, H - 84, '#e2a868'); rect(c, 0, H - 9, W, 2, P.white); rect(c, 88, 50, 3, 70, P.woodD); rect(c, 4, 54, 172, 2, P.white); for (let i = 4; i < 176; i += 6) rect(c, i, 56, 1, 14, '#f4ead8'); rect(c, 4, 62, 172, 1, '#f4ead8'); rect(c, 4, 70, 172, 1, P.white);
+      c.globalAlpha = 0.3; rect(c, b.x - 5, H - 8, 11, 2, P.ink); c.globalAlpha = 1; person(c, look, x, H - 6, { frame: over ? 0 : kick > 0 ? 2 : dir || (aim !== null && Math.abs(aim - x) > 2) ? 1 + Math.floor(now * 8) % 2 : 0, flip: b.x < x }); if (kick > 0) rect(c, x + (b.x < x ? -11 : 5), H - 14, 7, 3, P.ink);
+      disc(c, b.x, b.y, 5, P.yellowD); disc(c, b.x, b.y, 4, P.yellow); const k = Math.floor(now * 9) % 3; for (let i = -3; i <= 3; i += 3) { rect(c, b.x + i, b.y - 3 + k, 1, 5, P.wood); rect(c, b.x - 3, b.y + i, 7, 1, P.yellowD); }
+    }, (k, on) => { const d = KEY[k] ?? KEY[k.toLowerCase?.()]; if (d) on ? held.add(d) : held.delete(d); return !!d; });
+    const to = e => { const r = g.el.getBoundingClientRect(); aim = (e.clientX - r.left) / r.width * W; }; g.el.onpointerdown = e => { to(e); g.el.setPointerCapture(e.pointerId); }; g.el.onpointermove = e => { if (e.pointerType === 'mouse' || e.buttons) to(e); }; return g.stop;
+  },
+  race(box, { sound, end }) {
+    const W = 120, H = 170, at = i => 30 + i * 30; let lane = 1, x = 60, lives = 3, score = 0, t = 0, run = 0, wait = 0.6, over = 0, safe = 0; const road = [], say = () => { box.querySelector('#pts').textContent = `${Math.floor(score)} points`; box.querySelector('#left').textContent = '♥'.repeat(lives) + '♡'.repeat(3 - lives); }, turn = d => { const to = Math.max(0, Math.min(2, lane + d)); if (to !== lane && !over) { lane = to; sound('step'); } }, KEY = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 };
+    box.innerHTML = bar('0 points', '♥♥♥'); box.classList.add('tall');
+    const g = stage(box, W, H, 'Drive home. Left and right change the lane.', (c, dt) => {
+      if (over && (over -= dt) <= 0) return end(Math.floor(score)); t += dt; safe -= dt; const v = over ? 0 : 70 + Math.min(120, t * 2.6); run += v * dt; if (!over) score += dt * 0.8; x += Math.sign(at(lane) - x) * Math.min(Math.abs(at(lane) - x), 190 * dt);
+      if (!over && (wait -= dt) <= 0) { wait = Math.max(0.34, 0.95 - t * 0.012); const a = Math.floor(Math.random() * 3), bad = ['cow', 'cone', 'car', 'hole']; road.push({ i: a, y: -16, k: bad[Math.floor(Math.random() * 4)] }); if (Math.random() < 0.75) road.push({ i: (a + 1 + Math.floor(Math.random() * 2)) % 3, y: -16 - Math.random() * 14, k: 'coin' }); if (t > 25 && Math.random() < 0.3) { const f = [0, 1, 2].find(i => i !== a && !road.some(o => o.y < 10 && o.i === i)); if (f !== undefined) road.push({ i: f, y: -16, k: 'cone' }); } }
+      rect(c, 0, 0, W, H, P.leaf); for (let i = 0; i < 16; i++) { const y = (i * 23 + run) % (H + 30) - 15; for (const s of [5, 112]) { disc(c, s, y, 5, i % 3 ? P.green : P.greenD); if (i % 4 === 0) disc(c, s, y - 1, 2, P.pink); } } rect(c, 14, 0, 92, H, '#5b6178'); rect(c, 14, 0, 2, H, P.white); rect(c, 104, 0, 2, H, P.white); for (let y = run % 24 - 24; y < H; y += 24) { rect(c, 44, y, 2, 12, '#e8e3c0'); rect(c, 74, y, 2, 12, '#e8e3c0'); }
+      for (let n = road.length; n--;) { const o = road[n], a = at(o.i), y = o.y += v * dt;
+        if (o.k === 'coin') { disc(c, a, y, 5, P.yellowD); disc(c, a, y, 3, P.yellow); } else if (o.k === 'cow') { rect(c, a - 6, y - 8, 12, 16, P.white); rect(c, a - 5, y - 5, 5, 5, P.ink); rect(c, a + 1, y + 1, 4, 5, P.ink); rect(c, a - 4, y + 8, 8, 5, '#f7d0a8'); rect(c, a - 6, y + 7, 2, 2, P.ink); rect(c, a + 4, y + 7, 2, 2, P.ink); } else if (o.k === 'cone') { rect(c, a - 6, y + 4, 12, 2, P.orange); rect(c, a - 4, y - 1, 8, 5, P.orange); rect(c, a - 3, y - 4, 6, 3, P.white); rect(c, a - 2, y - 8, 4, 4, P.orange); } else if (o.k === 'hole') { disc(c, a, y, 7, '#3a3f55'); disc(c, a, y + 1, 5, P.ink); } else { rect(c, a - 7, y - 11, 14, 22, P.blue); rect(c, a - 5, y - 6, 10, 5, P.glass); rect(c, a - 5, y + 4, 10, 4, P.glass); rect(c, a - 6, y - 11, 3, 1, P.red); rect(c, a + 3, y - 11, 3, 1, P.red); }
+        if (!over && Math.abs(y - (H - 26)) < (o.k === 'coin' ? 15 : 17) && Math.abs(a - x) < 12) { if (o.k === 'coin') { score += 2; sound('coin'); road.splice(n, 1); } else if (safe <= 0) { lives--; safe = 1.4; sound('hit'); road.splice(n, 1); if (!lives) over = 1; } } else if (y > H + 20) road.splice(n, 1); }
+      if (safe <= 0 || Math.floor(t * 12) % 2) { const y = H - 26; rect(c, x - 9, y - 9, 2, 6, P.ink); rect(c, x + 7, y - 9, 2, 6, P.ink); rect(c, x - 9, y + 4, 2, 6, P.ink); rect(c, x + 7, y + 4, 2, 6, P.ink); rect(c, x - 7, y - 13, 14, 26, P.red); rect(c, x - 5, y - 6, 10, 5, P.glass); rect(c, x - 5, y + 6, 10, 3, P.glass); rect(c, x - 5, y, 10, 5, P.woodL); rect(c, x - 3, y + 1, 4, 3, P.yellow); rect(c, x - 6, y - 13, 3, 1, P.glow); rect(c, x + 3, y - 13, 3, 1, P.glow); } say();
+    }, (k, on) => { const d = KEY[k] ?? KEY[k.toLowerCase?.()]; if (d && on) turn(d); return !!d; });
+    g.el.onpointerdown = e => { const r = g.el.getBoundingClientRect(); turn((e.clientX - r.left) / r.width * W < x ? -1 : 1); }; return () => { g.stop(); box.classList.remove('tall'); };
   },
   fish(box, { sound, end, look }) { // end(quality), or end(null) when the fish got away
     const W = 180, H = 110; let step = 'wait', t = 0, bite = 1.4 + Math.random() * 2.6, mark = 0, result = 0; const size = 0.2, at = 0.25 + Math.random() * 0.5;

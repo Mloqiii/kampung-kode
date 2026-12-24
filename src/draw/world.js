@@ -1,11 +1,12 @@
 // The street. It only reads the game state and draws it: no rules in here.
 import { crops, friends } from '../game/content.js';
-import { lookOf, plotsOf } from '../game/rules.js';
+import { digSpot, lookOf, plotsOf } from '../game/rules.js';
 import { growing } from './items.js';
 import { pet, petNames } from './pets.js';
 import { P, disc, lamp, lantern, mural, palm, person, rect, sign, signWidth, thing, tree, vehicle } from './sprites.js';
 
-export const WIDTH = 1740;
+export const WIDTH = 2080;
+const LAKE = 140;
 export const places = [
   { id: 'home', name: 'Home', x: 100, half: 52 },
   { id: 'food', name: 'Kopitiam Rosnah', x: 325, half: 50 },
@@ -17,8 +18,10 @@ export const places = [
   { id: 'arcade', name: 'Arked', x: 1290, half: 52 },
   { id: 'garden', name: 'Your garden', x: 1480, half: 60 },
   { id: 'lake', name: 'The lake', x: 1655, half: 58 },
+  { id: 'tower', name: 'The Bug tower', x: 1842, half: 44 },
+  { id: 'biz', name: 'Business centre', x: 1988, half: 52 },
 ];
-const LAMPS = [22, 250, 415, 585, 750, 925, 1040, 1230, 1412, 1545];
+const LAMPS = [22, 250, 415, 585, 750, 925, 1040, 1230, 1412, 1545, 1778, 1936, 2060];
 const SKY = { morning: ['#6ec6e8', '#fbe3c0'], noon: ['#3fa4e0', '#c4ecf4'], sunset: ['#4b4aa0', '#ff9a62'], night: ['#12143a', '#3a3f7e'] };
 export const phaseOf = s => ['morning', 'morning', 'noon', 'noon', 'sunset', 'sunset'][s.dayJobs] ?? 'night';
 export const sky = phase => SKY[phase];
@@ -59,6 +62,15 @@ export const homeDraw = {
     win(c, x + 32, y - 60, 12, 11, lit); door(c, x + 54, y - 40, 19, P.green); for (let i = 0; i < 24; i += 6) { rect(c, x + 12 + i / 2, y - 48, 1, 8, P.wood); rect(c, x + 77 + i / 2, y - 48, 1, 8, P.wood); } rect(c, x + 12, y - 48, 14, 1, P.wood); rect(c, x + 74, y - 48, 14, 1, P.wood);
     rect(c, x + 66, y - 36, 1, 36, P.woodL); rect(c, x + 74, y - 36, 1, 36, P.woodL); for (let i = 3; i < 36; i += 5) rect(c, x + 66, y - i, 9, 1, P.woodL); for (const [i, j, r] of [[8, 58, 9], [92, 58, 9], [18, 72, 7], [82, 74, 8]]) { disc(c, x + i, y - j, r, P.green); disc(c, x + i - 2, y - j - 2, r - 4, P.leaf); }
     rect(c, x + 24, y - 34, 1, 14, P.woodD); rect(c, x + 32, y - 34, 1, 14, P.woodD); rect(c, x + 23, y - 20, 11, 2, P.red);
+  },
+  boat(c, x, y, lit) {
+    rect(c, x - 14, y - 8, 128, 10, '#3f9fd0'); for (let i = 0; i < 12; i++) rect(c, x - 10 + i * 10, y - 6 + i % 3 * 2, 6, 1, '#7cc4e6'); for (let i = 0; i < 16; i++) rect(c, x + 2 + i * 0.9, y - 21 + i, 100 - i * 2, 1, i < 2 ? P.yellow : i % 4 === 3 ? P.woodD : P.wood); rect(c, x + 102, y - 26, 5, 8, P.wood); rect(c, x - 4, y - 24, 8, 5, P.wood);
+    rect(c, x + 18, y - 48, 66, 27, P.woodL); for (let i = 0; i < 66; i += 6) rect(c, x + 18 + i, y - 48, 1, 27, P.wood); roof(c, x + 18, y - 48, 66, 14, P.greenD, P.green, 6); win(c, x + 24, y - 42, 14, 12, lit); win(c, x + 64, y - 42, 14, 12, lit); door(c, x + 45, y - 21, 20, P.red); rect(c, x + 10, y - 76, 1, 55, P.woodD); rect(c, x + 11, y - 75, 10, 6, P.red); rect(c, x + 11, y - 72, 10, 1, P.yellow); disc(c, x + 92, y - 17, 4, P.white); disc(c, x + 92, y - 17, 2, P.red);
+  },
+  cloud(c, x, y, lit) {
+    for (let i = 0; i < 36; i += 5) { rect(c, x + 48, y - i - 2, 8, 1, P.yellowD); } rect(c, x + 47, y - 38, 1, 38, P.yellow); rect(c, x + 56, y - 38, 1, 38, P.yellow);
+    for (const [a, b, r] of [[14, 38, 10], [30, 34, 11], [50, 33, 12], [70, 34, 11], [87, 38, 10], [22, 44, 9], [78, 44, 9]]) disc(c, x + a, y - b, r, '#d9e6f7'); for (const [a, b, r] of [[14, 40, 9], [30, 37, 10], [50, 36, 11], [70, 37, 10], [87, 40, 9]]) disc(c, x + a, y - b, r, P.white);
+    rect(c, x + 28, y - 70, 46, 28, '#f6d5ea'); roof(c, x + 28, y - 70, 46, 15, '#8d55c7', '#61358f', 6); win(c, x + 33, y - 64, 11, 11, lit); win(c, x + 58, y - 64, 11, 11, lit); door(c, x + 45, y - 43, 18, P.yellowD); for (const [a, b] of [[20, 78], [84, 74], [50, 90]]) { rect(c, x + a, y - b, 1, 5, P.yellow); rect(c, x + a - 2, y - b + 2, 5, 1, P.yellow); }
   },
   castle(c, x, y, lit) {
     const S = '#b9b4d4', D = '#8f89b3', brick = (a, b, w, h) => { rect(c, x + a, y - b, w, h, S); for (let j = 3; j < h; j += 6) for (let i = j / 3 % 2 * 4; i < w - 3; i += 9) rect(c, x + a + i, y - b + j, 4, 1, D); }, teeth = (a, b, w) => { for (let i = 0; i < w; i += 6) rect(c, x + a + i, y - b - 4, 4, 4, S); };
@@ -117,10 +129,23 @@ function garden(c, s, x, y) { // the beds sit in front of a fence
   for (let i = 0; i < plotsOf(s); i++) { const a = x + 2 + i * 10.6; rect(c, a, y + 2, 9, 5, '#4a2f1a'); rect(c, a, y + 2, 9, 1, '#63401f'); const g = s.garden[i]; if (g) growing(c, g.id, Math.round(a + 4), y + 4, g.grown / crops[g.id].grow); }
 }
 function lake(c, x, y, h) {
-  rect(c, x, y - 7, WIDTH - x, h, '#3f9fd0'); for (let i = 0; i < 60; i++) rect(c, x + 3 + i * 47 % 140, y - 5 + i * 31 % (h - 4), 7, 1, i % 2 ? '#7cc4e6' : '#2f86b8'); for (let i = 0; i < 30; i++) { rect(c, x - 1 + i % 3, y - 7 + i * 4, 3, 4, '#e9cf9a'); } for (const k of [4, 12, 128]) { rect(c, x + k, y - 24, 1, 18, P.green); rect(c, x + k + 3, y - 20, 1, 14, P.green); rect(c, x + k - 1, y - 26, 3, 6, P.woodD); }
-  for (let i = 0; i < 120; i += 20) rect(c, x + 14 + i, y + 6, 3, 14, P.woodD); rect(c, x + 2, y - 1, 124, 10, P.woodL); for (let i = 0; i < 124; i += 6) rect(c, x + 2 + i, y - 1, 1, 10, P.wood); rect(c, x + 2, y + 9, 124, 2, P.woodD);
+  rect(c, x, y - 7, LAKE, h, '#3f9fd0'); for (let i = 0; i < 60; i++) rect(c, x + 3 + i * 47 % 130, y - 5 + i * 31 % (h - 4), 7, 1, i % 2 ? '#7cc4e6' : '#2f86b8'); for (let i = 0; i < 30; i++) { rect(c, x - 1 + i % 3, y - 7 + i * 4, 3, 4, '#e9cf9a'); rect(c, x + LAKE - 1 - i % 3, y - 7 + i * 4, 3, 4, '#e9cf9a'); } for (const k of [4, 12, 128]) { rect(c, x + k, y - 24, 1, 18, P.green); rect(c, x + k + 3, y - 20, 1, 14, P.green); rect(c, x + k - 1, y - 26, 3, 6, P.woodD); }
+  rect(c, x, y - 1, LAKE, 10, P.woodL); for (let i = 0; i < LAKE; i += 6) rect(c, x + i, y - 1, 1, 10, P.wood); rect(c, x, y + 9, LAKE, 2, P.woodD);
+  for (let i = 6; i < LAKE; i += 25) rect(c, x + i, y + 28, 4, 12, P.greyD); rect(c, x, y + 11, LAKE, 18, P.wood); for (let i = 0; i < LAKE; i += 7) rect(c, x + i, y + 11, 1, 18, P.woodD); rect(c, x, y + 29, LAKE, 2, P.woodD); // a bridge, so cars stay dry
   rect(c, x + 44, y - 34, 2, 33, P.woodD); rect(c, x + 86, y - 34, 2, 33, P.woodD); roof(c, x + 44, y - 34, 44, 14, P.yellowD, P.wood, 6); board(c, 'TASIK', x + 66, y - 33, P.blue, P.white); rect(c, x + 54, y - 8, 24, 2, P.wood); rect(c, x + 56, y - 6, 2, 5, P.woodD); rect(c, x + 74, y - 6, 2, 5, P.woodD);
-  rect(c, x + 92, y + 22, 34, 6, P.red); rect(c, x + 95, y + 28, 28, 2, P.redD); rect(c, x + 92, y + 22, 34, 1, P.white); thing.rod(c, x + 100, y);
+  rect(c, x + 92, y + 42, 34, 6, P.red); rect(c, x + 95, y + 48, 28, 2, P.redD); rect(c, x + 92, y + 42, 34, 1, P.white); thing.rod(c, x + 100, y);
+}
+
+function tower(c, x, y, lit, floor) { // the higher you climb, the more windows are clean
+  const S = '#8f89b3', D = '#6f6a96'; rect(c, x + 14, y - 104, 60, 104, S); rect(c, x + 8, y - 14, 72, 14, D); for (let j = 0; j < 104; j += 7) for (let i = j / 7 % 2 * 6; i < 56; i += 13) rect(c, x + 15 + i, y - 102 + j, 6, 1, D); rect(c, x + 8, y - 111, 72, 8, D); for (let i = 0; i < 72; i += 12) rect(c, x + 8 + i, y - 116, 7, 5, D);
+  for (let i = 0; i < 12; i++) { const a = x + 20 + i % 3 * 18, b = y - 56 - (i / 3 | 0) * 13; if (i < floor) win(c, a, b, 11, 7, lit); else { rect(c, a - 1, b - 1, 13, 9, P.ink); rect(c, a + 2 + i % 3, b + 2, 2, 2, P.red); rect(c, a + 6 + i % 3, b + 2, 2, 2, P.red); } }
+  const k = y - 125; disc(c, x + 44, k, 7, P.red); disc(c, x + 44, k - 5, 3, P.ink); rect(c, x + 44, k - 2, 1, 9, P.ink); for (const q of [-1, 1]) { for (let i = 0; i < 3; i++) rect(c, x + 44 + q * 9 - 1, k - 3 + i * 4, 3, 1, P.ink); rect(c, x + 44 + q * 4 - 1, k, 2, 2, P.ink); rect(c, x + 44 + q * 3 - 1, k + 4, 2, 2, P.ink); }
+  board(c, 'MENARA', x + 44, y - 44, P.redD, P.yellow); disc(c, x + 44, y - 18, 10, P.ink); rect(c, x + 34, y - 18, 21, 18, P.ink); rect(c, x + 36, y - 16, 17, 16, P.woodD); for (let i = 0; i < 17; i += 4) rect(c, x + 37 + i, y - 22, 1, 22, P.wood); rect(c, x + 48, y - 10, 2, 2, P.yellow); for (const k of [22, 64]) { rect(c, x + k, y - 24, 2, 8, P.woodD); disc(c, x + k + 1, y - 27, 3, P.orange); rect(c, x + k, y - 28, 2, 3, P.yellow); }
+}
+function centre(c, x, y, lit, own) {
+  rect(c, x, y - 82, 104, 82, '#e9a35c'); rect(c, x - 3, y - 87, 110, 6, P.woodD); rect(c, x, y - 44, 104, 3, '#b8713a'); for (let i = 0; i < 5; i++) win(c, x + 7 + i * 20, y - 74, 11, 20, lit); board(c, 'NIAGA', x + 52, y - 41, P.greenD, P.yellow);
+  for (let i = 0; i < 4; i++) { const a = x + 3 + i * 26; if (i === 1) { door(c, a + 6, y, 24, P.greenD); continue; } rect(c, a, y - 27, 21, 27, lit ? P.glow : P.glass); awning(c, a - 1, y - 30, 23, [P.red, P.green, P.blue, P.orange][i], P.white); rect(c, a, y - 6, 21, 6, P.wood); } disc(c, x + 52, y - 94, 7, P.yellowD); disc(c, x + 52, y - 94, 5, P.yellow); rect(c, x + 51, y - 97, 2, 7, P.yellowD);
+  for (let i = 0; i < Math.min(6, own); i++) { rect(c, x + 6 + i * 17, y - 100, 1, 13, P.greyD); rect(c, x + 7 + i * 17, y - 100, 8, 5, [P.red, P.sky, P.leaf, P.pink, P.yellow, P.white][i]); }
 }
 
 const folk = Object.entries(friends).map(([id, f]) => ({ id, ...f }));
@@ -138,7 +163,7 @@ export class World {
   toWorld(px) { return px / this.scale + this.cam; }
 
   prepare(s, still) { // the street changes rarely, so draw it once and reuse it
-    const phase = phaseOf(s), key = [phase, s.home, s.vehicle, s.vehicles, s.things, this.w, this.h, plotsOf(s), JSON.stringify(s.garden)].join('|');
+    const phase = phaseOf(s), key = [phase, s.home, s.tower, Object.keys(s.shops).length, s.vehicle, s.vehicles, s.things, this.w, this.h, plotsOf(s), JSON.stringify(s.garden)].join('|');
     if (key === this.key) return;
     this.key = key; this.phase = phase;
     const G = this.ground, night = phase === 'night', lit = night || phase === 'sunset', make = (w) => { const k = document.createElement('canvas'); k.width = w; k.height = this.h; return k; };
@@ -158,8 +183,8 @@ export class World {
     rect(c, 0, G + 10, WIDTH, 20, '#5b6178'); for (let x = 4; x < WIDTH; x += 26) rect(c, x, G + 19, 13, 1, '#e8e3c0'); rect(c, 0, G + 30, WIDTH, 2, '#8d927f');
     rect(c, 0, G + 32, WIDTH, this.h - G, P.leaf);
     for (let y = G + 36, r = 0; y < this.h; y += 5 + r, r++) { rect(c, 0, y, WIDTH, 2 + (r >> 1), '#8fd4d9'); for (let x = r * 5 % 9; x < WIDTH; x += 7 + r) { rect(c, x, y - 2, 1, 4, P.green); rect(c, x + 2, y - 1, 1, 3, P.greenD); } }
-    if (s.things.includes('trees')) for (const x of [212, 268, 398, 568, 735, 905, 1050, 1192, 1362, 1575]) tree(c, x, G + 1); else for (const x of [232, 568, 905, 1050, 1362]) tree(c, x, G + 1, 1);
-    homeDraw[s.home](c, 50, G, lit); kopitiam(c, 275, G, lit); office(c, 433, G, lit, s.things.includes('mural')); kedai(c, 602, G, lit); garage(c, 759, G, lit); agent(c, 936, G, lit); butik(c, 1082, G, lit); arcade(c, 1240, G, lit); lake(c, 1600, G, this.h - G + 8); garden(c, s, 1422, G);
+    if (s.things.includes('trees')) for (const x of [212, 268, 398, 568, 735, 905, 1050, 1192, 1362, 1575, 1752, 1896, 2062]) tree(c, x, G + 1); else for (const x of [232, 568, 905, 1050, 1362, 1756, 2062]) tree(c, x, G + 1, 1);
+    homeDraw[s.home](c, 50, G, lit); kopitiam(c, 275, G, lit); office(c, 433, G, lit, s.things.includes('mural')); kedai(c, 602, G, lit); garage(c, 759, G, lit); agent(c, 936, G, lit); butik(c, 1082, G, lit); arcade(c, 1240, G, lit); lake(c, 1600, G, this.h - G + 8); garden(c, s, 1422, G); tower(c, 1798, G, lit, s.tower); centre(c, 1936, G, lit, Object.keys(s.shops).length); if (s.things.includes('statue')) thing.statue(c, 1904, G + 2);
     if (s.things.includes('flags')) for (let x = 0; x < 1590; x += 160) thing.flags(c, x, G - 74, 0, 160);
     const parked = s.vehicles.filter(v => v !== 'walk' && v !== s.vehicle).slice(-2); parked.forEach((v, i) => vehicle(c, v, 184 + i * 52, G + 3 + i));
     for (const x of LAMPS) lamp(c, x, G + 5);
@@ -186,9 +211,10 @@ export class World {
     if (own('balloon')) thing.balloon(c, Math.round(((900 + (calm ? 0 : t * 2)) % 1300) - cam * 0.5), Math.round(G * 0.5 + (calm ? 0 : Math.sin(t * 0.5) * 4)));
     c.drawImage(this.hills, Math.round(-cam * 0.35), 0);
     c.drawImage(this.street, -Math.round(cam), 0);
-    if (own('swing')) thing.swing(c, Math.round(1186 - cam), G + 3, calm ? 0 : t); if (own('fountain')) thing.fountain(c, Math.round(1358 - cam), G + 4, calm ? 0.4 : t);
+    if (own('swing')) thing.swing(c, Math.round(1186 - cam), G + 3, calm ? 0 : t); if (own('ferris')) thing.ferris(c, Math.round(1748 - cam), G + 2, calm ? 0 : t); if (own('fountain')) thing.fountain(c, Math.round(1358 - cam), G + 4, calm ? 0.4 : t);
     if (event === 'festival' && ['night', 'sunset'].includes(this.phase)) for (let i = 0; i < 4; i++) { const k = calm ? 0.5 : (t * 0.45 + i * 0.27) % 1, n = Math.floor(t * 0.45 + i * 0.27), x = (i * 97 + n * 61) % w, y = G * (0.18 + (i * 3 + n) % 4 * 0.09); if (k < 0.3) rect(c, x, G - (G - y) * k / 0.3, 1, 4, P.glow); else { c.globalAlpha = 1 - (k - 0.3) / 0.7; for (let j = 0; j < 20; j++) { const a = j / 20 * 6.283, r = (k - 0.3) * 44 * (j % 2 ? 1 : 0.6); rect(c, x + Math.cos(a) * r, y + Math.sin(a) * r + k * 6, 2, 2, [P.pink, P.yellow, P.leaf, P.sky, P.red][(i + n + j % 2) % 5]); } c.globalAlpha = 1; } }
     if (!calm) for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i / 5) % 1; c.globalAlpha = 0.5 * (1 - k); rect(c, 295 - cam + Math.sin(k * 8 + i) * 2, G - 26 - k * 14, 2, 2, P.white); } c.globalAlpha = 1;
+    const dig = digSpot(s, 40, 1590); this.dig = dig; if (dig !== null) { const k = calm ? 1 : Math.floor(t * 3) % 4; rect(c, dig - cam - 4, G + 14, 9, 2, '#8a7f58'); for (const [a, b] of [[[0, 6]], [[-4, 9], [3, 4]], [[4, 8]], [[-2, 5], [5, 10]]][k]) { rect(c, dig - cam + a, G + 14 - b, 1, 3, P.yellow); rect(c, dig - cam + a - 1, G + 15 - b, 3, 1, P.yellow); } }
     this.near = null; this.at = {};
     folk.forEach((f, i) => {
       const span = f.to - f.from, k = calm ? 0.3 : (t * 7 + i * 31) % (span * 2), x = f.from + (k < span ? k : span * 2 - k), close = Math.abs(x - this.x) < 13;

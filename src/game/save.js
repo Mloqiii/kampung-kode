@@ -1,5 +1,5 @@
 // Keeps the game in the browser. A save that cannot be read is put aside, never thrown away.
-import { achievements, crops, fish, foods, friends, games, hats, homes, items, outfits, quests, ranks, things, vehicles } from './content.js';
+import { achievements, crops, dishes, finds, fish, foods, friends, games, hats, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, vehicles } from './content.js';
 import { jobById } from '../jobs/index.js';
 import { fillQuests, MAX_TICKETS, newGame, plotsOf, VERSION } from './rules.js';
 
@@ -16,14 +16,17 @@ export function clean(raw) {
   const date = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : null;
   const look = obj(raw.look), s = newGame({ name: typeof raw.name === 'string' ? raw.name : undefined, seed: num(raw.seed, 1, 0xffffffff),
     look: { skin: num(look.skin, 1, 3), hair: num(look.hair, 0, 4), shirt: num(look.shirt, 0, 5) } });
-  Object.assign(s, { money: num(raw.money, 0), xp: num(raw.xp, 0), rank: num(raw.rank, 0, ranks.length - 1), energy: num(raw.energy, 80, 160), fed: num(raw.fed, 0, 9), day: Math.max(1, num(raw.day, 1)), dayJobs: num(raw.dayJobs, 0),
+  Object.assign(s, { money: num(raw.money, 0), xp: num(raw.xp, 0), rank: num(raw.rank, 0, ranks.length - 1), energy: num(raw.energy, 80, 250), fed: num(raw.fed, 0, 9), day: Math.max(1, num(raw.day, 1)), dayJobs: num(raw.dayJobs, 0),
     done: counts(raw.done, jobById), tries: counts(raw.tries, jobById), eaten: counts(raw.eaten, foods),
     helped: Object.fromEntries(Object.entries(obj(raw.helped)).filter(([k]) => Object.hasOwn(jobById, k)).map(([k, v]) => [k, { hints: num(v?.hints, 0, 3), ...(v?.shown === true && { shown: true }) }])),
     homes: list(raw.homes, homes, ['room']), vehicles: list(raw.vehicles, vehicles, ['walk']), things: list(raw.things, things),
     hats: list(raw.hats, hats, ['none']), outfits: list(raw.outfits, outfits, ['plain']), combo: num(raw.combo, 0), tickets: num(raw.tickets, 5, MAX_TICKETS), // saves from the first version start with 5 tickets
     bag: counts(raw.bag, items), caught: counts(raw.caught, fish), grown: counts(raw.grown, crops), friends: counts(raw.friends, friends), best: counts(raw.best, games),
+    cooked: counts(raw.cooked, dishes), found: counts(raw.found, finds), tower: num(raw.tower, 0, monsters.length), dug: num(raw.dug, 0),
+    shops: Object.fromEntries(Object.entries(counts(raw.shops, shops)).map(([k, v]) => [k, Math.min(SIZE, v)])), talents: Object.fromEntries(Object.entries(counts(raw.talents, talents)).map(([k, v]) => [k, Math.min(STEPS, v)])),
     talked: marks(raw.talked), gave: marks(raw.gave),
     badges: list(raw.badges, Object.fromEntries(achievements.map(a => [a.id, 1]))) });
+  if (Object.values(s.talents).reduce((a, b) => a + b, 0) > levelOf(s.xp) - 1) s.talents = {}; // more talent points than this level can have
   s.home = s.homes.includes(raw.home) ? raw.home : 'room';
   s.vehicle = s.vehicles.includes(raw.vehicle) ? raw.vehicle : 'walk';
   if (date(raw.daily?.date) && Object.hasOwn(jobById, raw.daily.job)) s.daily = { date: raw.daily.date, job: raw.daily.job, done: raw.daily.done === true };

@@ -3,17 +3,19 @@ import '@fontsource-variable/jetbrains-mono';
 import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import './style.css';
-import { act, energyCost, eventOf, isDaily, isOpen, lookOf, newGame, RuleError } from './game/rules.js';
-import { crops, events, friends, things, vehicles } from './game/content.js';
+import { act, digSpot, energyCost, eventOf, isDaily, isOpen, lookOf, newGame, RuleError } from './game/rules.js';
+import { clientLook, clientPet, crops, events, friends, monsters, things, vehicles } from './game/content.js';
 import { clean, KEY, load, save } from './game/save.js';
 import { jobById, jobs } from './jobs/index.js';
 import { homeDraw, places, phaseOf, preview, WIDTH, World } from './draw/world.js';
 import { drawLiving, drawRoom, ROOM } from './draw/room.js';
 import { food, hairNames, person, shirts, skins, thing, thingSize, vehicle } from './draw/sprites.js';
-import { growing, item } from './draw/items.js';
+import { icon } from './draw/icons.js';
+import { monster } from './draw/monsters.js';
+import { growing, item, shopArt } from './draw/items.js';
 import { pet, petNames } from './draw/pets.js';
 import { full, svg } from './draw/logo.js';
-import { esc, head, hud, panels, rm } from './ui/bits.js';
+import { confetti, esc, head, hud, panels, pic, rm, tracker } from './ui/bits.js';
 import { Work } from './ui/work.js';
 import { Play } from './ui/play.js';
 import { Sound } from './sound/sound.js';
@@ -23,8 +25,8 @@ const $ = q => document.querySelector(q), panel = $('#panel'), street = $('#stre
 const store = (() => { try { localStorage.getItem('x'); return localStorage; } catch { return { getItem: () => null, setItem() { throw new Error('blocked'); } }; } })();
 const world = new World(street), keys = new Set();
 let state = load(store), stale = false, playing = false, page = null, tab = 'all', goal = null;
-const volume = { music: 6, fx: 7, song: '' };
-try { const v = JSON.parse(store.getItem(KEY + '-volume') ?? 'null'); for (const k of ['music', 'fx']) if (v ? v[k] >= 0 && v[k] <= 10 : store.getItem(KEY + '-sound') === 'off') volume[k] = v ? +v[k] : 0; if (v && Object.hasOwn(songs, v.song)) volume.song = v.song; } catch { /* use the normal volume */ }
+const volume = { music: 4, fx: 6, song: '', calm: true };
+try { const v = JSON.parse(store.getItem(KEY + '-volume') ?? 'null'); for (const k of ['music', 'fx']) if (v ? v[k] >= 0 && v[k] <= 10 : store.getItem(KEY + '-sound') === 'off') volume[k] = v ? +v[k] : 0; if (v && Object.hasOwn(songs, v.song)) volume.song = v.song; if (v && !v.calm) volume.music = Math.min(4, volume.music); } catch { /* use the normal volume */ }
 const sound = new Sound(volume), beep = name => sound.play(name);
 const demo = { ...newGame({ seed: 3 }), home: 'kampung', vehicles: ['walk', 'hatchback', 'scooter'], things: ['cat', 'rabbit', 'trees', 'lights', 'mural', 'fountain', 'balloon'], garden: Object.keys(crops).slice(0, 4).map(id => ({ id, grown: 9 })), dayJobs: 4 };
 const localDate = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
@@ -33,7 +35,10 @@ const localDate = () => { const d = new Date(); return [d.getFullYear(), d.getMo
 for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => sound.start(), { capture: true }); // browsers allow sound only after this
 function currentSong() {
   if (!playing) return 'title';
-  if ($('#play').open || page === 'arcade') return page === 'lake' ? 'rain' : 'arcade';
+  if (play.mood) return play.mood;
+  if (page === 'lake' || page === 'garden') return page;
+  if (page === 'tower') return 'night';
+  if ($('#play').open || page === 'arcade') return 'arcade';
   if (volume.song && state.things.includes('radio')) return volume.song;
   if ($('#work').open) return 'work';
   const ev = eventOf(state); return ev === 'festival' ? 'festival' : ev === 'rain' ? 'rain' : phaseOf(state) === 'night' ? 'night' : 'day';
@@ -47,10 +52,17 @@ function toast(html, kind = '') {
   setTimeout(() => t.remove(), 4500);
 }
 function put(s) { state = s; stale = !save(store, s); render(); }
+function float(n) { // money that flies up from the counter
+  const at = $('#hud [data-money]')?.getBoundingClientRect(); if (!n || !at || calm.matches) return;
+  const f = document.createElement('div'); f.className = 'float ' + (n > 0 ? 'up' : 'down'); f.textContent = (n > 0 ? '+' : '−') + rm(Math.abs(n)); f.style.left = at.left + 'px'; f.style.top = at.bottom + 'px'; document.body.append(f); setTimeout(() => f.remove(), 1300);
+}
+function levelUp(n) {
+  const top = $('dialog[open]:last-of-type') ?? document.body, d = document.createElement('div'); d.className = 'level-up'; d.setAttribute('role', 'status'); d.innerHTML = `<b>Level ${n}!</b><span>You got a talent point and a full rest.</span>`; top.append(d); confetti(d); setTimeout(() => d.remove(), 2800);
+}
 function dispatch(action) {
-  let r;
+  let r; const had = state.money;
   try { r = act(state, action); } catch (e) { if (!(e instanceof RuleError)) throw e; beep('no'); toast(esc(e.message), 'bad'); return null; }
-  put(r.state);
+  put(r.state); float(state.money - had);
   const badges = r.news.filter(n => n.type === 'badge'), many = badges.length > 2;
   if (many) { beep('badge'); toast(`<b>${badges.length} achievements at once!</b> ${badges.slice(0, 6).map(b => b.name).join(', ')}${badges.length > 6 ? ' and more' : ''}. +${rm(badges.reduce((a, b) => a + b.gift, 0))}`, 'badge'); }
   for (const n of r.news) {
@@ -61,16 +73,20 @@ function dispatch(action) {
     if (n.type === 'heart') { beep('heart'); toast(`<b>${'♥'.repeat(n.hearts)} You and ${friends[n.id].name} are closer.</b> +${rm(n.gift)}${n.hat ? ` and a present: ${n.hat}!` : ''}`, 'badge'); }
     if (n.type === 'gave') { beep('heart'); toast(n.loved ? `<b>${friends[n.id].name} loves it!</b>` : `${friends[n.id].name} says thank you.`, 'good'); }
     if (n.type === 'harvest') { beep('harvest'); toast(`You picked: <b>${n.name}</b>.${n.first ? ' New for your collection!' : ''}`, 'good'); }
+    if (n.type === 'cooked') { beep('cook'); toast(`You cooked: <b>${n.name}</b>.${n.first ? ' A new recipe in your book!' : ''}`, 'good'); }
+    if (n.type === 'invested') { beep('buy'); toast(n.size > 1 ? `<b>${n.name}</b> is bigger now.` : `<b>${n.name}</b> is open for business!`, 'good'); }
+    if (n.type === 'dug') { beep('dig'); toast(`You dug up: <b>${n.name}</b>.${n.first ? ' New for your collection!' : ''} It is in your bag.`, 'good'); }
+    if (n.type === 'level' && action.type !== 'finishJob') { beep('level'); levelUp(n.level); }
     if (n.type === 'sold') { beep('coin'); toast(`Sold ${n.count} × ${n.name} for <b>${rm(n.pay)}</b>.`, 'good'); }
     if (n.type === 'morning') { beep('sleep'); toast(`<b>Day ${n.day}: ${events[n.event].name}.</b> ${events[n.event].text}`, 'good'); }
   }
-  if (action.type === 'chat') beep('chat'); if (action.type === 'plant') beep('plant'); if (action.type === 'use') beep('door');
+  if (action.type === 'chat') beep('chat'); if (action.type === 'plant') beep('plant'); if (action.type === 'learn') beep('badge'); if (action.type === 'use') beep('door');
   return r.news;
 }
 const openJobs = () => jobs.filter(j => isOpen(state, j) && !state.done[j.id]);
 function back() { if (!page) street.focus(); else if (!panel.open) show(page); } // after a job or a game: the list behind it, or the street
 const work = new Work($('#work'), {
-  get state() { return state; }, do: dispatch, sound: beep, work: startJob,
+  get state() { return state; }, do: dispatch, sound: beep, work: startJob, paint,
   nextJob: j => openJobs().sort((a, b) => isDaily(state, b.id) - isDaily(state, a.id) || (a.skill === j.skill) - (b.skill === j.skill) || a.tier - b.tier).find(x => x.skill !== j.skill) ?? openJobs()[0],
   closed: back,
 });
@@ -90,11 +106,16 @@ function startJob(id) {
 function show(id) {
   if (page !== id && playing) beep('door');
   page = id;
-  const place = places.find(p => p.id === id);
+  const place = places.find(p => p.id === id.split(':')[0]);
   if (place && Math.abs(world.x - place.x) > place.half) { world.x = place.x; goal = null; }
   render();
   if (!panel.open) panel.showModal();
-  panel.scrollTop = 0;
+  panel.scrollTop = 0; typeOut(panel.querySelector('[data-say]'));
+}
+let typing;
+function typeOut(el) { // letters appear one by one, as in old games
+  clearInterval(typing); const node = el?.lastChild; if (!node || calm.matches) return; const all = node.textContent; let n = 0; el.setAttribute('aria-label', all); node.textContent = '';
+  typing = setInterval(() => { n += 2; node.textContent = all.slice(0, n); if (n % 6 === 0) beep('type'); if (n >= all.length || !el.isConnected) clearInterval(typing); }, 40);
 }
 function paint(root) {
   for (const c of root.querySelectorAll('canvas[data-art]')) {
@@ -103,6 +124,11 @@ function paint(root) {
     if (art === 'thing' && petNames.includes(id)) preview(c, 22, 22, k => pet(k, id, 11, id === 'bird' ? 40 : 17));
     else if (art === 'thing') { const [w, h] = thingSize[id]; preview(c, 44, 44, k => thing[id](k, Math.round((44 - w) / 2), id === 'wau' ? 26 : Math.round(22 + h / 2))); }
     if (art === 'vehicle') preview(c, 56, 34, k => id === 'walk' ? person(k, lookOf(state), 28, 30) : vehicle(k, id, 28, 30));
+    if (art === 'icon') preview(c, 12, 12, k => icon(k, id));
+    if (art === 'monster') preview(c, 100, 72, k => monster[id](k, 50, 68, 0.6));
+    if (art === 'shop') preview(c, 24, 20, k => shopArt[id](k));
+    if (art === 'hero') preview(c, 24, 32, k => person(k, lookOf(state), 12, 29));
+    if (art === 'client') { const animal = clientPet(id); preview(c, 20, 22, k => animal ? pet(k, animal, 10, 20) : person(k, clientLook(id), 10, 25)); }
     if (art === 'home') preview(c, 122, 92, k => homeDraw[id](k, 11, 90, false));
     if (art === 'face') preview(c, 12, 12, k => person(k, lookOf(state ?? demo), 6, 20));
     if (art === 'item') preview(c, 24, 20, k => item[id](k));
@@ -115,12 +141,12 @@ function paint(root) {
 }
 function render() {
   if (!playing) return;
-  $('#hud').innerHTML = hud(state, stale); paint($('#hud'));
+  $('#hud').innerHTML = hud(state, stale); paint($('#hud')); $('#goals').innerHTML = tracker(state);
   const [name, arg] = (page ?? '').split(':');
   if (panels[name]) {
     const at = panel.scrollTop, f = document.activeElement?.closest?.('#panel') && document.activeElement.dataset;
     panel.innerHTML = panels[name](state, tab, volume, arg); paint(panel); panel.scrollTop = at;
-    if (f) ([...panel.querySelectorAll('button')].find(b => (f.act && b.dataset.act === f.act && !b.disabled) || (f.tab && b.dataset.tab === f.tab)) ?? panel.querySelector('.x'))?.focus();
+    if (f) ([...panel.querySelectorAll('button')].find(b => (f.act && b.dataset.act === f.act && !b.disabled) || (f.tab && b.dataset.tab === f.tab) || (f.open && b.dataset.open === f.open)) ?? panel.querySelector('.x'))?.focus();
   }
 }
 
@@ -132,12 +158,13 @@ const styler = (name, button) => `<form id="styler"><canvas data-art="look" data
   ${[['skin', 'Skin', skins.map((c, i) => [`Tone ${i + 1}`, c])], ['hair', 'Hair', hairNames.map(n => [n])], ['shirt', 'Shirt', shirts.map((c, i) => [['Blue', 'Red', 'Green', 'Yellow', 'Purple', 'Pink'][i], c[0]])]].map(([k, t, os]) => `<fieldset><legend>${t}</legend>${os.map(([n, col], i) => `<label class="${col ? 'dot' : 'opt'}"><input type="radio" name="${k}" value="${i}" ${look[k] === i ? 'checked' : ''}><span ${col ? `style="background:${col}"` : ''}>${col ? `<i class="sr">${n}</i>` : n}</span></label>`).join('')}</fieldset>`).join('')}
   <button class="big">${button}</button></div></form>`;
 function title() {
-  playing = false; $('#title').hidden = false; $('#hud').hidden = $('#nav').hidden = $('#sign').hidden = true;
-  $('#title').innerHTML = `<h1>${svg(full)}</h1><p>Do real coding jobs in seven languages. Earn ringgit. Build a good life in a small Malaysian town.</p><div class="row">${state ? `<button class="big" data-continue>Continue as ${esc(state.name)}</button><button data-new>New game</button>` : '<button class="big" data-new>Start playing</button>'}</div>`;
+  playing = false; $('#title').hidden = false; $('#hud').hidden = $('#nav').hidden = $('#sign').hidden = $('#goals').hidden = true;
+  $('#title').innerHTML = `<h1>${svg(full)}</h1><p>Learn ten coding languages with real jobs. Earn ringgit, fight bugs, and build a good life in a small Malaysian town.</p><div class="menu">${state ? `<button class="big" data-continue>Continue as ${esc(state.name)}</button><button data-new>New game</button>` : '<button class="big" data-new>Start playing</button>'}</div>`;
 }
+const slots = { home: 'Home', food: 'Eat', jobs: 'Work', arcade: 'Play', tower: 'Tower', shop: 'Shop', bag: 'Bag', map: 'Map' };
 function begin() {
-  playing = true; page = null; $('#title').hidden = true; $('#hud').hidden = $('#nav').hidden = false;
-  $('#nav').innerHTML = Object.entries({ home: 'Home', food: 'Eat', jobs: 'Work', arcade: 'Play', shop: 'Shop', map: 'Map' }).map(([id, name]) => `<button data-open="${id}">${name}</button>`).join('');
+  playing = true; page = null; $('#title').hidden = true; $('#hud').hidden = $('#nav').hidden = $('#goals').hidden = false;
+  $('#nav').innerHTML = Object.entries(slots).map(([id, name], i) => `<button data-open="${id}" aria-keyshortcuts="${i + 1}">${pic(id)}<span>${name}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join(''); paint($('#nav'));
   world.x = 160; dispatch({ type: 'visit', date: localDate() }); street.focus();
 }
 function creator(first) {
@@ -149,7 +176,7 @@ function creator(first) {
     e.preventDefault(); const name = $('#name').value;
     if (!first) { dispatch({ type: 'restyle', name, look }); return show('me'); }
     put(newGame({ name, look, seed: crypto.getRandomValues(new Uint32Array(1))[0] })); begin();
-    panel.innerHTML = head(`Selamat datang, ${esc(state.name)}!`) + `<div class="body welcome"><p>You just moved here with <b>${rm(state.money)}</b> and a rented room.</p><ol><li><b>Work.</b> Pick a job at the Kode office and solve it by typing real code. Each one teaches you what you need first.</li><li><b>Earn.</b> Good work pays ringgit and opens harder jobs.</li><li><b>Live.</b> Eat, sleep, and spend your money on a home, a ride and a cat.</li><li><b>Play.</b> Every job also gives you tickets for the arcade and the lake. Open the Map to see everything.</li></ol><div class="row"><button class="big" data-first>Take my first job</button><button data-close>Look around first</button></div></div>`;
+    panel.innerHTML = head(`Selamat datang, ${esc(state.name)}!`) + `<div class="body welcome"><p>You just moved here with <b>${rm(state.money)}</b> and a rented room.</p><ol><li><b>Work.</b> Pick a job at the Kode office and solve it by typing real code. Each one teaches you what you need first.</li><li><b>Earn.</b> Good work pays ringgit and opens harder jobs.</li><li><b>Live.</b> Eat, sleep, and spend your money on a home, a ride and a cat.</li><li><b>Play.</b> Every job also gives you tickets for the arcade and the lake. Fight bugs in the tower, and look for something shiny on the street.</li></ol><div class="row"><button class="big" data-first>Take my first job</button><button data-close>Look around first</button></div></div>`;
   });
 }
 
@@ -157,14 +184,15 @@ function creator(first) {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (!d.act && !d.open && !('line' in d) && !('card' in d) && b.id !== 'pull') beep('close' in d ? 'close' : 'click');
+  if (d.floor && b.closest('#panel')) return play.climb(+d.floor);
+  if (!d.act && !d.open && !('answer' in d) && !('duck' in d) && !('tea' in d) && !('line' in d) && !('card' in d) && b.id !== 'pull') beep('close' in d ? 'close' : 'click');
   if ('close' in d) { page = b.closest('#work, #play') ? page : null; b.closest('dialog').close(); }
-  else if (d.act) { const ok = dispatch(JSON.parse(d.act)); if (ok && d.then) show(d.then); }
+  else if (d.act) { const a = JSON.parse(d.act), ok = dispatch(a); if (ok && d.then) show(d.then); else if (ok && a.type === 'chat') typeOut(panel.querySelector('[data-say]')); }
   else if (d.open) show(d.open);
   else if (d.job) startJob(d.job);
   else if (d.game) play.open(d.game);
   else if (d.fish && b.closest('#panel')) play.fish();
-  else if ('pat' in d) { const mine = petNames.filter(x => state.things.includes(x)), id = mine[Math.floor(Math.random() * mine.length)]; if (dispatch({ type: 'pat' })) { beep(id); toast(`<b>${things[id].name}</b> ${{ cat: 'purrs like a tiny motorbike.', chicken: 'allows it. Once.', rabbit: 'does a happy jump.', turtle: 'smiles. Slowly.', bird: 'says “git push!”', goat: 'tries to eat your sleeve.' }[id]}`, 'good'); } }
+  else if ('pat' in d) { const mine = petNames.filter(x => state.things.includes(x)), id = mine[Math.floor(Math.random() * mine.length)]; if (dispatch({ type: 'pat' })) { beep({ itik: 'duckling', gajah: 'bass', kancil: 'hen' }[id] ?? id); toast(`<b>${things[id].name}</b> ${{ cat: 'purrs like a tiny motorbike.', chicken: 'allows it. Once.', rabbit: 'does a happy jump.', turtle: 'smiles. Slowly.', bird: 'says “git push!”', goat: 'tries to eat your sleeve.', itik: 'falls asleep in your hand.', kancil: 'pretends not to like it.', gajah: 'gives you a hug with its trunk.' }[id]}`, 'good'); } }
   else if (d.tab) { tab = d.tab; render(); }
   else if ('new' in d) creator(true);
   else if ('continue' in d) begin();
@@ -188,11 +216,13 @@ const dirs = { ArrowLeft: -1, a: -1, A: -1, ArrowRight: 1, d: 1, D: 1 };
 addEventListener('keydown', e => {
   if (!playing || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (dirs[e.key]) { keys.add(dirs[e.key]); goal = null; e.preventDefault(); }
-  else if (['Enter', ' ', 'e', 'E', 'ArrowUp'].includes(e.key) && e.target === street) { const p = near(); if (p) { e.preventDefault(); show(p.id); } }
+  else if (['Enter', ' ', 'e', 'E', 'ArrowUp'].includes(e.key) && e.target === street) { const p = near(); if (p) { e.preventDefault(); enter(p.id); } }
+  else if (/^[1-8]$/.test(e.key)) show(Object.keys(slots)[e.key - 1]);
 });
 addEventListener('keyup', e => { if (dirs[e.key]) keys.delete(dirs[e.key]); });
-street.addEventListener('pointerdown', e => { if (!playing) return; const x = world.toWorld(e.offsetX), who = Object.keys(friends).find(id => Math.abs((world.at?.[id] ?? -99) - x) < 9), p = who ? { id: 'friend:' + who, x: world.at[who] } : places.find(q => Math.abs(q.x - x) < q.half); goal = { x: Math.max(12, Math.min(WIDTH - 12, p ? p.x : x)), open: p && e.offsetY / world.scale < world.ground + 10 ? p.id : null }; });
-const near = () => places.find(p => Math.abs(p.x - world.x) < p.half) ?? (world.near && { id: 'friend:' + world.near.id, person: world.near });
+street.addEventListener('pointerdown', e => { if (!playing) return; const x = world.toWorld(e.offsetX), who = Object.keys(friends).find(id => Math.abs((world.at?.[id] ?? -99) - x) < 9), low = e.offsetY / world.scale > world.ground - 6, p = low && shiny(x) ? shiny(x) : who ? { id: 'friend:' + who, x: world.at[who] } : places.find(q => Math.abs(q.x - x) < q.half); goal = { x: Math.max(12, Math.min(WIDTH - 12, p ? p.x : x)), open: p && (p.id === 'dig' || e.offsetY / world.scale < world.ground + 10) ? p.id : null }; });
+const enter = id => id === 'dig' ? dispatch({ type: 'dig' }) : show(id), shiny = x => { const d = digSpot(state, 40, 1590); return d !== null && Math.abs(d - x) < 9 ? { id: 'dig', x: d } : null; };
+const near = () => shiny(world.x) ?? places.find(p => Math.abs(p.x - world.x) < p.half) ?? (world.near && { id: 'friend:' + world.near.id, person: world.near });
 
 /* ---------- the loop ---------- */
 let last = 0, walked = 0;
@@ -204,11 +234,11 @@ function frame(ms) {
   const s = playing ? state : demo;
   if (playing && !panel.open) {
     let dir = (keys.has(1) ? 1 : 0) - (keys.has(-1) ? 1 : 0); const step = 78 * vehicles[s.vehicle].speed * dt;
-    if (goal && !dir) { const d = goal.x - world.x; if (Math.abs(d) <= step) { world.x = goal.x; const { open } = goal; goal = null; if (open) show(open); } else dir = Math.sign(d); }
+    if (goal && !dir) { const d = goal.x - world.x; if (Math.abs(d) <= step) { world.x = goal.x; const { open } = goal; goal = null; if (open) enter(open); } else dir = Math.sign(d); }
     world.moving = !!dir; if (dir) { if ((walked += dt) > 0.27) { walked = 0; if (s.vehicle === 'walk') beep('step'); } world.face = dir < 0; world.x = Math.max(12, Math.min(WIDTH - 12, world.x + dir * step)); }
   } else { world.moving = false; if (!playing) world.x = calm.matches ? 300 : 870 + Math.sin(t * 0.04 - 2.2) * 640; }
   world.draw(s, t, eventOf(s), calm.matches);
-  if (playing) { const p = near(), sign = $('#sign'), text = !p ? '' : p.person ? `${p.person.name}: “${p.person.lines[0]}” Press Enter or tap to talk` : `${p.name}: press Enter or tap to go in`; if (sign.textContent !== text) sign.textContent = text; sign.hidden = !text || panel.open; }
+  if (playing) { const p = near(), sign = $('#sign'), text = !p ? '' : p.id === 'dig' ? 'Something shines here: press Enter or tap to dig' : p.person ? `${p.person.name}: “${p.person.lines[0]}” Press Enter or tap to talk` : `${p.name}: press Enter or tap to go in`; if (sign.textContent !== text) sign.textContent = text; sign.hidden = !text || panel.open; }
   for (const [q, draw] of [['#room', drawRoom], ['#living', drawLiving]]) { const room = $(q); if (room) { if (room.width !== ROOM[0]) [room.width, room.height] = ROOM; draw(room.getContext('2d'), s, phaseOf(s), calm.matches ? 0 : t); } }
 }
 new ResizeObserver(() => world.resize()).observe(street);

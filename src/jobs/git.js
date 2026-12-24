@@ -94,3 +94,4 @@ export default [
     hints: ['You are on delivery already. Rebase from here.', 'After the rebase, switch to main and merge. It will be a fast-forward.', 'git rebase ____\ngit switch main\ngit merge ____'],
     solution: ['git rebase main', 'git switch main', 'git merge delivery'], oops: 'There is a merge commit in the history now. Press Start again to try another way.' },
 ];
+export { at, commits, cwd, R, save, start };

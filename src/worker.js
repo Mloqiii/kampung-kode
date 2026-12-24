@@ -9,17 +9,24 @@ import { checkCode, runCode } from './engines/check.js';
 import { callPython } from './engines/python.js';
 import { callJs } from './engines/js.js';
 import { callLua } from './engines/lua.js';
+import { callTyped, compileTs } from './engines/ts.js';
+import { callC } from './engines/c.js';
+import { runRegex } from './engines/regex.js';
 import luaWasm from 'wasmoon/dist/glue.wasm?url';
 
-let SQL, py, lua;
+let SQL, py, lua, c, ts;
+const libs = import.meta.glob('/node_modules/typescript/lib/lib.{es5,decorators,decorators.legacy,es2015*,es2016*,es2017*,es2018*,es2019*}.d.ts', { query: '?raw', import: 'default' });
 const ready = {
   terminal: async () => {},
   js: async () => callJs,
   lua: () => lua ??= import('wasmoon').then(m => callLua(new m.LuaFactory(new URL(luaWasm, self.location.href).href))).catch(e => { lua = null; throw e; }),
+  c: () => c ??= import('JSCPP').then(m => callC(m.default ?? m)).catch(e => { c = null; throw e; }),
+  regex: async () => {},
+  tsc: () => ts ??= Promise.all([import('typescript'), ...Object.entries(libs).map(async ([k, get]) => [k.split('/').at(-1), await get()])]).then(([m, ...l]) => compileTs(m.default ?? m, Object.fromEntries(l))).catch(e => { ts = null; throw e; }),
   sql: () => SQL ??= initSqlJs({ locateFile: () => wasm }),
   python: base => py ??= import('pyodide').then(m => m.loadPyodide({ indexURL: base + 'pyodide/', jsglobals: {} })).then(callPython).catch(e => { py = null; throw e; }),
 };
-const code = (call, { job, code, check }) => (check ? checkCode : runCode)(call, jobById[job], code);
+const code = (call, { job, code, check, made }) => (check ? checkCode : runCode)(made ? callTyped(call, made) : call, jobById[job], code);
 const kinds = {
   terminal(_, { machine, job, line, edit }) {
     if (edit) writeFile(machine, edit.path, edit.data);
@@ -32,7 +39,9 @@ const kinds = {
     r.db.close();
     return { table: r.result };
   },
-  python: code, js: code, lua: code,
+  python: code, js: code, lua: code, c: code,
+  tsc: (make, { job, code }) => make(code, jobById[job].runs?.[0].given ?? {}, jobById[job].tests ?? []),
+  regex: (_, { job, code, check }) => runRegex(jobById[job], code, check),
 };
 self.onmessage = async ({ data: { id, kind, data, base } }) => {
   try {

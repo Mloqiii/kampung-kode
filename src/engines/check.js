@@ -1,7 +1,7 @@
 // Shared by every language that prints or returns values. `call(code, given, tests)` runs the code once
 // and gives { out, err, results: [[expression, passed, got, wanted]] }.
 const tidy = s => s.replace(/[ \t]+$/gm, '').trim();
-const PRINT = { js: 'console.log( )' };
+const PRINT = { js: 'console.log( )', ts: 'console.log( )', c: 'printf( )' };
 
 export async function runCode(call, job, code) {
   const r = await call(code, job.runs?.[0].given ?? {}, []);

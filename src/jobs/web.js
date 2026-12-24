@@ -83,3 +83,4 @@ export default [
     hints: ['Start with the example and add a second column.', 'Every row starts with <tr> and ends with </tr>.', '<caption>Prices</caption>\n<tr><th scope="col">Food</th><th scope="____">Price</th></tr>\n<tr><td>Laksa</td><td>____</td></tr>\n____'],
     solution: '<table>\n  <caption>Prices</caption>\n  <tr><th scope="col">Food</th><th scope="col">Price</th></tr>\n  <tr><td>Laksa</td><td>RM8</td></tr>\n  <tr><td>Satay</td><td>RM14</td></tr>\n</table>' },
 ];
+export { all, px, txt };

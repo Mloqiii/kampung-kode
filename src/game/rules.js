@@ -1,6 +1,6 @@
 // The rules of the game. No screen, storage or clock here: act(state, action) returns a new state and
 // what happened. A future server can run exactly the same code.
-import { achievementGift, achievements, crops, events, fish, foods, friends, games, hats, hearts, homes, items, outfits, quests, ranks, things, tiers, vehicles } from './content.js';
+import { achievementGift, achievements, crops, dishes, events, finds, fish, foods, FORGET, friends, games, hats, hearts, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, tiers, vehicles } from './content.js';
 import { jobById, jobs, skills } from '../jobs/index.js';
 
 export const VERSION = 1;
@@ -16,7 +16,8 @@ export function newGame({ name = 'Player', look = {}, seed = 1 } = {}) {
     homes: ['room'], home: 'room', vehicles: ['walk'], vehicle: 'walk', things: [], eaten: {}, badges: [],
     daily: null, streak: { count: 0, last: null }, combo: 0, tickets: 2, quests: [],
     hats: ['none'], hat: 'none', outfits: ['plain'], outfit: 'plain', garden: [], bag: {}, caught: {}, grown: {}, friends: {}, talked: {}, gave: {}, best: {},
-    stats: { earned: 0, noHint: 0, hints: 0, comeback: 0, bestDay: 0, expert: 0, practice: 0, rainJobs: 0, bestStreak: 0, jobs: 0, harder: 0, daily: 0, bestCombo: 0, quests: 0, plays: 0, chats: 0, gifts: 0, sold: 0, pats: 0, casts: 0 } });
+    talents: {}, shops: {}, cooked: {}, found: {}, tower: 0, dug: 0,
+    stats: { earned: 0, noHint: 0, hints: 0, comeback: 0, bestDay: 0, expert: 0, practice: 0, rainJobs: 0, bestStreak: 0, jobs: 0, harder: 0, daily: 0, bestCombo: 0, quests: 0, plays: 0, chats: 0, gifts: 0, sold: 0, pats: 0, casts: 0, master: 0, fights: 0, unhurt: 0, planted: 0, shopEarned: 0, homemade: 0, homeMeals: 0 } });
 }
 // Keeps three goals on the town board. A finished goal is replaced the next morning.
 export function fillQuests(s) {
@@ -38,15 +39,25 @@ export function eventOf(s) {
 export const doneCount = (s, skill, tier) => jobs.filter(j => j.skill === skill && (!tier || j.tier === tier) && s.done[j.id]).length;
 export const isOpen = (s, job) => job.tier === 1 || doneCount(s, job.skill, job.tier - 1) >= 2;
 const perk = (s, k) => s.things.reduce((n, t) => n + (things[t].perk?.[k] ?? 0), 0);
-export const energyCost = (s, job) => Math.max(1, tiers[job.tier].energy - perk(s, 'energy'));
+const step = (s, t) => s.talents[t] ?? 0;
+export const points = s => levelOf(s.xp) - 1 - Object.values(s.talents).reduce((a, b) => a + b, 0); // talent points left
+export const energyCost = (s, job) => Math.max(1, tiers[job.tier].energy - perk(s, 'energy') - step(s, 'stamina'));
+export const heartsFor = s => 3 + step(s, 'brave') + perk(s, 'heart');
+export const ducksFor = s => 1 + perk(s, 'duck');
+export const shopPay = (s, id, size = s.shops[id] ?? 0) => shops[id].earn * size * (events[eventOf(s)].biz ?? 1);
+export const shopsPay = s => Object.keys(s.shops).reduce((a, id) => a + shopPay(s, id), 0);
+export const canCook = (s, id) => Object.entries(dishes[id].needs).every(([i, k]) => (s.bag[i] ?? 0) >= k);
+export const dishEnergy = (s, id) => dishes[id].energy + 5 * step(s, 'chef');
+export const towerPay = (s, floor) => floor > s.tower ? 40 + floor * 35 : 12 + floor * 7; // the first win on a floor pays a lot more
+export const digSpot = (s, from, to) => s.dug === s.day ? null : from + mix(s.seed + 5, s.day) % (to - from);
 export const lookOf = s => ({ ...s.look, hat: s.hat, outfit: s.outfit });
 export const plotsOf = s => PLOTS + perk(s, 'plots');
 export const ticketsFor = s => 2 + perk(s, 'tickets');
-export const sellPrice = (s, id) => Math.round(items[id].sell * (events[eventOf(s)].sell ?? 1));
+export const sellPrice = (s, id) => Math.round(items[id].sell * (events[eventOf(s)].sell ?? 1) * (crops[id] ? 1 + 0.1 * step(s, 'green') : dishes[id] ? 1 + 0.1 * step(s, 'chef') + perk(s, 'wok') : 1));
 export const heartsOf = (s, id) => hearts.filter(h => (s.friends[id] ?? 0) >= h).length;
 export const canTalk = (s, id) => s.talked[id] !== s.stats.jobs; // once between jobs
 export const canGive = (s, id) => s.gave[id] !== s.stats.jobs;
-export const prizeFor = (s, game, score) => Math.round(Math.min(games[game].max, score * games[game].rate) * (1 + s.rank * 0.15 + perk(s, 'prize')) * (events[eventOf(s)].prize ?? 1));
+export const prizeFor = (s, game, score) => Math.round(Math.min(games[game].max, score * games[game].rate) * (1 + s.rank * 0.15 + perk(s, 'prize') + 0.1 * step(s, 'gamer')) * (events[eventOf(s)].prize ?? 1));
 export const skillsAt = (s, each) => Object.keys(skills).filter(k => doneCount(s, k) >= each).length;
 export const freeHints = s => 1 + perk(s, 'hints');
 export const isDaily = (s, id) => s.daily?.job === id && !s.daily.done;
@@ -69,12 +80,13 @@ export function payFor(s, job) {
   if (s.combo > 1) times('Hot streak', 1 + 0.05 * Math.min(5, s.combo - 1));
   const best = Object.keys(friends).filter(f => heartsOf(s, f) === 3).length;
   if (best) times('Best friends', 1 + 0.02 * best);
+  if (step(s, 'pro')) times('Professional', 1 + 0.04 * step(s, 'pro'));
   return { pay, lines };
 }
 
 export function price(s, kind, id) {
-  const ev = events[eventOf(s)], p = { home: homes, vehicle: vehicles, thing: things, food: foods, hat: hats, outfit: outfits, seed: crops }[kind][id].price;
-  return Math.max(kind === 'food' ? 1 : 0, Math.round(p * (kind === 'food' ? ev.food ?? 1 : ['thing', 'hat', 'outfit'].includes(kind) ? ev.things ?? 1 : 1)));
+  const ev = events[eventOf(s)], p = { home: homes, vehicle: vehicles, thing: things, food: foods, hat: hats, outfit: outfits, seed: crops, shop: shops }[kind][id].price;
+  return Math.max(kind === 'food' ? 1 : 0, Math.round(p * (1 - 0.04 * step(s, 'bargain')) * (kind === 'food' ? ev.food ?? 1 : ['thing', 'hat', 'outfit'].includes(kind) ? ev.things ?? 1 : 1)));
 }
 export const nextRank = s => ranks[s.rank + 1] ?? null;
 const dayNumber = date => Math.round(Date.parse(date + 'T00:00:00Z') / 86400000);
@@ -122,7 +134,7 @@ const actions = {
     const cost = energyCost(s, job);
     if (s.energy < cost) no('You are too tired. Eat something or sleep first.');
     const { pay, lines } = payFor(s, job), again = !!s.done[id], daily = isDaily(s, id), h = s.helped[id], st = s.stats;
-    const xp = again && !daily ? Math.round(tiers[job.tier].xp * 0.2) : tiers[job.tier].xp;
+    const xp = Math.round(tiers[job.tier].xp * (again && !daily ? 0.2 : 1) * (events[eventOf(s)].xp ?? 1));
     s.energy -= cost; s.money += pay; s.xp += xp; s.dayJobs++; st.jobs++;
     if (job.tier > 1) st.harder++;
     s.combo = h?.shown ? 0 : s.combo + 1; st.bestCombo = Math.max(st.bestCombo, s.combo);
@@ -132,11 +144,13 @@ const actions = {
     st.earned += pay; st.bestDay = Math.max(st.bestDay, s.dayJobs);
     if (again) st.practice++; else if (!h) st.noHint++;
     if (!again && (s.tries[id] ?? 0) >= 4) st.comeback++;
-    if (job.tier === 4) st.expert++;
+    if (job.tier >= 4) st.expert++;
+    if (job.tier === 5) st.master++;
     if (eventOf(s) === 'rain') st.rainJobs++;
     s.done[id] = (s.done[id] ?? 0) + 1;
     delete s.tries[id]; delete s.helped[id];
     news.push({ type: 'paid', job: id, pay, lines, xp });
+    const extra = shopsPay(s); if (extra) { s.money += extra; st.earned += extra; st.shopEarned += extra; news.push({ type: 'shops', pay: extra }); }
     if (daily) {
       s.daily.done = true; st.daily++;
       const today = dayNumber(s.daily.date), missed = s.streak.last ? today - dayNumber(s.streak.last) - 1 : 0;
@@ -190,7 +204,7 @@ const actions = {
     if (!Number.isInteger(plot) || plot < 0 || plot >= plotsOf(s)) no('There is no garden bed there.');
     while (s.garden.length <= plot) s.garden.push(null);
     if (s.garden[plot]) no('Something is growing here already.');
-    spend(s, price(s, 'seed', id)); s.garden[plot] = { id, grown: 0 };
+    spend(s, price(s, 'seed', id)); s.garden[plot] = { id, grown: 0 }; s.stats.planted++;
   },
   harvest(s, { plot }, news) {
     const p = s.garden[plot];
@@ -203,7 +217,7 @@ const actions = {
   fish(s, { quality }, news) {
     if (s.tickets < 1) no('You have no tickets. Finish a job to get more.');
     s.tickets--;
-    const q = [0, 1, 2].includes(quality) ? quality : 0, rod = perk(s, 'rod'), odds = [[90, 10, 0, 0, 0], [52, 36, 10, 2, 0], [22, 42, 26, 8, 2]][q].map((w, r) => rod && r > 1 ? w * 1.6 : w);
+    const q = [0, 1, 2].includes(quality) ? quality : 0, luck = 1 + 0.6 * perk(s, 'rod') + 0.25 * step(s, 'angler'), odds = [[90, 10, 0, 0, 0], [52, 36, 10, 2, 0], [22, 42, 26, 8, 2]][q].map((w, r) => r > 1 ? w * luck : w);
     const list = Object.entries(fish).map(([id, f]) => [id, odds[f.rare] / Object.values(fish).filter(x => x.rare === f.rare).length]);
     let r = mix(s.seed + 77, s.stats.casts++) / 2 ** 32 * list.reduce((a, x) => a + x[1], 0);
     const id = (list.find(x => (r -= x[1]) < 0) ?? list[1])[0], first = !s.caught[id];
@@ -237,10 +251,51 @@ const actions = {
     if (!canGive(s, id)) no('One gift at a time. Finish a job first.');
     s.bag[item]--; if (!s.bag[item]) delete s.bag[item];
     s.gave[id] = s.stats.jobs; s.stats.gifts++;
-    const loved = f.likes.includes(item);
-    news.push({ type: 'gave', id, name: items[item].name, loved }); warmUp(s, id, loved ? 4 : 2, news);
+    const made = has(dishes, item), loved = made || f.likes.includes(item); if (made) s.stats.homemade++;
+    news.push({ type: 'gave', id, name: items[item].name, loved }); warmUp(s, id, (loved ? 4 : 2) + step(s, 'kind'), news);
   },
   pat(s) { if (!s.things.some(t => things[t].where === 'pet')) no('You have no pets yet.'); s.stats.pats++; },
+  learn(s, { id }) {
+    if (!has(talents, id)) no('No such talent');
+    if (step(s, id) >= STEPS) no('You already know all of this.');
+    if (points(s) < 1) no('You have no talent points. Every new level gives you one.');
+    s.talents[id] = step(s, id) + 1;
+  },
+  forget(s) { if (!Object.keys(s.talents).length) no('There is nothing to change yet.'); spend(s, FORGET); s.talents = {}; },
+  cook(s, { id }, news) {
+    if (!has(dishes, id)) no('Nobody knows that recipe');
+    if (!canCook(s, id)) no('Something is missing for this dish.');
+    for (const [i, k] of Object.entries(dishes[id].needs)) if (!(s.bag[i] -= k)) delete s.bag[i];
+    s.bag[id] = (s.bag[id] ?? 0) + 1; const first = !s.cooked[id]; s.cooked[id] = (s.cooked[id] ?? 0) + 1;
+    news.push({ type: 'cooked', id, name: dishes[id].name, first });
+  },
+  eatDish(s, { id }, news) {
+    if (!has(dishes, id) || !s.bag[id]) no('You do not have this.');
+    if (!--s.bag[id]) delete s.bag[id];
+    s.energy = Math.min(Math.max(100, homes[s.home].sleep, s.energy), s.energy + dishEnergy(s, id)); s.fed = Math.max(s.fed, 5); s.stats.homeMeals++;
+    news.push({ type: 'ate', name: dishes[id].name });
+  },
+  invest(s, { id }, news) {
+    if (!has(shops, id)) no('Not for sale');
+    if ((s.shops[id] ?? 0) >= SIZE) no('This cannot grow any more.');
+    spend(s, price(s, 'shop', id)); s.shops[id] = (s.shops[id] ?? 0) + 1;
+    news.push({ type: 'invested', id, name: shops[id].name, size: s.shops[id] });
+  },
+  // The screen checks the answers. A multiplayer server must run the fight itself.
+  tower(s, { floor, unhurt }, news) {
+    if (!Number.isInteger(floor) || floor < 1 || floor > monsters.length || floor > s.tower + 1) no('You have not reached that floor yet.');
+    const first = floor > s.tower; let pay = 0, xp = 0;
+    if (first) { s.tower = floor; pay = towerPay({ ...s, tower: floor - 1 }, floor); xp = floor * 6; } else if (s.tickets > 0) { s.tickets--; pay = towerPay(s, floor); }
+    s.money += pay; s.stats.earned += pay; s.xp += xp; s.stats.fights++; if (unhurt === true) s.stats.unhurt++;
+    news.push({ type: 'beat', floor, first, pay, xp });
+  },
+  dig(s, _, news) {
+    if (s.dug === s.day) no('Nothing more to find today. Look again tomorrow.');
+    s.dug = s.day; const odds = perk(s, 'dig') ? [30, 40, 20, 8, 2] : [58, 29, 9, 3, 1], list = Object.entries(finds).map(([id, f]) => [id, odds[f.rare] / Object.values(finds).filter(x => x.rare === f.rare).length]);
+    let r = mix(s.seed + 41, s.day) / 2 ** 32 * 100; const id = (list.find(x => (r -= x[1]) < 0) ?? list[0])[0], first = !s.found[id];
+    s.found[id] = (s.found[id] ?? 0) + 1; s.bag[id] = (s.bag[id] ?? 0) + 1;
+    news.push({ type: 'dug', id, name: finds[id].name, first });
+  },
   restyle(s, { name, look }) { const f = newGame({ name, look }); s.name = f.name; s.look = f.look; },
 };
 
@@ -252,6 +307,8 @@ export function act(state, action) {
     q.done = true; s.stats.quests++; s.money += quests[q.id].pay; s.stats.earned += quests[q.id].pay; s.tickets = Math.max(s.tickets, Math.min(MAX_TICKETS, s.tickets + 1));
     news.push({ type: 'quest', text: quests[q.id].text, gift: quests[q.id].pay });
   }
+  const level = levelOf(s.xp);
+  if (level > levelOf(state.xp)) { s.energy = Math.max(s.energy, homes[s.home].sleep); news.push({ type: 'level', level }); } // a new level also wakes you up
   for (const a of achievements) if (!s.badges.includes(a.id) && a.test(s)) {
     s.badges.push(a.id); s.money += achievementGift; s.stats.earned += achievementGift;
     news.push({ type: 'badge', name: a.name, text: a.text, gift: achievementGift });

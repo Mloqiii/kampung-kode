@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { foods, hats, homes, items, friends, things, vehicles } from '../src/game/content.js';
+import { clientLook, clientPet, foods, monsters, outfits, shops, hats, homes, items, friends, things, vehicles } from '../src/game/content.js';
 import { food, hatArt, thing, thingSize, vehicle } from '../src/draw/sprites.js';
-import { item } from '../src/draw/items.js';
+import { jobs } from '../src/jobs/index.js';
+import { monster } from '../src/draw/monsters.js';
+import { item, shopArt } from '../src/draw/items.js';
 import { pet, petNames } from '../src/draw/pets.js';
 import { homeDraw, places } from '../src/draw/world.js';
 import { drawLiving, drawRoom } from '../src/draw/room.js';
@@ -12,6 +14,9 @@ const c = new Proxy({}, { get: (_, k) => k === 'fillRect' ? (...n) => assert.ok(
 test('everything in the game has a picture that draws without errors', () => {
   for (const id of Object.keys(foods)) food[id](c);
   for (const id of Object.keys(items)) item[id](c);
+  for (const j of jobs) assert.ok(clientLook(j.client) || clientPet(j.client), `${j.client} has a face`);
+  for (const id of Object.keys(shops)) shopArt[id](c);
+  for (const m of monsters) for (const t of [0, 0.7, 3.3]) monster[m.id](c, 40, 70, t);
   for (const id of Object.keys(homes)) for (const lit of [true, false]) homeDraw[id](c, 0, 90, lit);
   for (const id of Object.keys(hats)) assert.ok(id === 'none' || hatArt[id], id);
   for (const id of Object.keys(vehicles)) if (id !== 'walk') vehicle(c, id, 0, 0, {});
