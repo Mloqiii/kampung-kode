@@ -2,6 +2,8 @@
 
 A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, HTML & CSS, C, Lua and Regex. You move to a small Malaysian town with RM20 and a rented room, do real coding jobs, and spend your pay on food, a house, a car and a cat.
 
+**[Play it in your browser](https://mloqiii.github.io/kampung-kode/)**
+
 ## How to play
 
 1. Walk with the arrow keys (or A and D) and press Enter at a building. On a phone, tap. The buttons at the bottom go straight to each place.
