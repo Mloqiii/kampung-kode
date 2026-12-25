@@ -4,6 +4,8 @@ A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, 
 
 **[Play it in your browser](https://mloqiii.github.io/kampung-kode/)**
 
+[![Watch the 46 second trailer](public/trailer.jpg)](https://mloqiii.github.io/kampung-kode/trailer.mp4)
+
 ## How to play
 
 1. Walk with the arrow keys (or A and D) and press Enter at a building. On a phone, tap. The buttons at the bottom go straight to each place.
@@ -54,6 +56,6 @@ The tests solve every job with its sample answer, make sure an empty answer fail
 
 ## Credits
 
-All pixel art, including the logo, is original and drawn by code in `src/draw`. No image packs are used. All music and sound effects are original too, written as notes in `src/sound` and played by the browser. No sound files are used. `node scripts/make-logo.mjs` writes the logo files.
+All pixel art, including the logo, is original and drawn by code in `src/draw`. No image packs are used. All music and sound effects are original too, written as notes in `src/sound` and played by the browser. The game uses no sound files. The song in the trailer is original as well. `node scripts/make-logo.mjs` writes the logo files.
 
 Fonts: Jersey 15, Atkinson Hyperlegible and JetBrains Mono (SIL Open Font License). Pyodide is under the Mozilla Public License 2.0 TypeScript under the Apache License 2.0, and sql.js, wasmoon and JSCPP under the MIT License.
