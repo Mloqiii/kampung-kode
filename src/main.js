@@ -19,6 +19,8 @@ import { confetti, esc, fullEnergy, head, hud, panels, pic, rm, tracker } from '
 import { Work } from './ui/work.js';
 import { meal } from './ui/meal.js';
 import { Play } from './ui/play.js';
+import { Duel } from './ui/duel.js';
+import { noPaste } from './ui/nopaste.js';
 import { Sound } from './sound/sound.js';
 import { songs } from './sound/songs.js';
 
@@ -37,6 +39,7 @@ for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => soun
 function currentSong() {
   if (!playing) return 'title';
   if (play.mood) return play.mood;
+  if ($('#duel').open) return duel.fighting ? 'battle' : 'festival';
   if (page === 'lake' || page === 'garden') return page;
   if (page === 'tower') return 'night';
   if ($('#play').open || page === 'arcade') return 'arcade';
@@ -80,6 +83,7 @@ function dispatch(action) {
     if (n.type === 'harvest') { beep('harvest'); toast(`You picked: <b>${n.name}</b>.${n.first ? ' New for your collection!' : ''}`, 'good'); }
     if (n.type === 'cooked') { beep('cook'); toast(`You cooked: <b>${n.name}</b>.${n.first ? ' A new recipe in your book!' : ''}`, 'good'); }
     if (n.type === 'invested') { beep('buy'); toast(n.size > 1 ? `<b>${n.name}</b> is bigger now.` : `<b>${n.name}</b> is open for business!`, 'good'); }
+    if (n.type === 'duelPrize') beep('badge');
     if (n.type === 'dug') { beep('dig'); toast(`You dug up: <b>${n.name}</b>.${n.first ? ' New for your collection!' : ''} It is in your bag.`, 'good'); }
     if (n.type === 'level' && action.type !== 'finishJob') { beep('level'); levelUp(n.level); }
     if (n.type === 'sold') { beep('coin'); toast(`Sold ${n.count} × ${n.name} for <b>${rm(n.pay)}</b>.`, 'good'); }
@@ -96,6 +100,9 @@ const work = new Work($('#work'), {
   closed: back,
 });
 const play = new Play($('#play'), { get state() { return state; }, do: dispatch, sound: beep, paint, closed: back });
+const duel = new Duel($('#duel'), { get state() { return state; }, store, do: dispatch, sound: beep, paint, closed: () => street.focus() });
+let warned = 0;
+noPaste(document, () => { if (Date.now() - warned < 3000) return; warned = Date.now(); beep('no'); toast('<b>Type it yourself.</b> Text from outside the game cannot be pasted here.', 'bad'); });
 function startJob(id) {
   const job = jobById[id];
   if (state.energy < energyCost(state, job)) {
@@ -110,6 +117,7 @@ function startJob(id) {
 /* ---------- drawing the screens ---------- */
 function show(id) {
   if (page !== id && playing) beep('door');
+  if (id === 'duel') { panel.close(); $('#work').innerHTML = ''; world.x = places.find(p => p.id === id).x; goal = null; return duel.open(); } // both desks use the same names for their boxes
   page = id;
   const place = places.find(p => p.id === id.split(':')[0]);
   if (place && Math.abs(world.x - place.x) > place.half) { world.x = place.x; goal = null; }
@@ -214,8 +222,9 @@ document.addEventListener('change', async e => {
   try { const s = clean(JSON.parse(await e.target.files[0].text())); put(s); dispatch({ type: 'visit', date: localDate() }); toast(`Welcome back, <b>${esc(s.name)}</b>.`, 'good'); } catch { toast('That file is not a Kampung Kode save.', 'bad'); }
 });
 const keepVolume = () => { sound.level(volume); try { store.setItem(KEY + '-volume', JSON.stringify(volume)); } catch { /* the choice lasts until the page closes */ } };
-document.addEventListener('input', e => { const k = e.target.dataset?.volume; if (k) { volume[k] = +e.target.value; keepVolume(); if (k === 'fx') beep('coin'); } if (e.target.id === 'code') work.keep(); });
-document.addEventListener('submit', e => { if (e.target.id === 'prompt') { e.preventDefault(); const l = $('#line'); if (work.busy) return; const v = l.value; l.value = ''; work.type(v); } });
+const desk = e => e.target.closest('#duel') ? duel.bench : work;
+document.addEventListener('input', e => { const k = e.target.dataset?.volume; if (k) { volume[k] = +e.target.value; keepVolume(); if (k === 'fx') beep('coin'); } if (e.target.id === 'code') desk(e).keep(); });
+document.addEventListener('submit', e => { if (e.target.id === 'prompt') { e.preventDefault(); const l = e.target.querySelector('#line'), w = desk(e); if (w.busy) return; const v = l.value; l.value = ''; w.type(v); } });
 panel.addEventListener('close', () => { if (panel.open) return; $('#toasts').append(...panel.querySelectorAll('.toast')); page = null; if (playing) street.focus(); });
 addEventListener('storage', e => { if (e.key === KEY && e.newValue && playing) { try { state = clean(JSON.parse(e.newValue)); render(); } catch { /* keep playing with what we have */ } } }); // another tab saved
 document.addEventListener('visibilitychange', () => { keys.clear(); sound.hide(document.hidden); if (!document.hidden && playing) dispatch({ type: 'visit', date: localDate() }); });
@@ -238,7 +247,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const t = ms / 1000, dt = Math.min(0.05, t - last); last = t;
   sound.song(currentSong()); sound.rain(playing && eventOf(state) === 'rain' && !$('#work').open);
-  if ($('#work').open || $('#play').open) return; // nothing to see behind the desk
+  if ($('#work').open || $('#play').open || $('#duel').open) return; // nothing to see behind the desk
   const s = playing ? state : demo;
   if (playing && !panel.open) {
     let dir = (keys.has(1) ? 1 : 0) - (keys.has(-1) ? 1 : 0); const step = 78 * vehicles[s.vehicle].speed * dt;

@@ -38,7 +38,7 @@ export function drawLiving(c, s, phase, t = 0) {
   if (own('cabinet')) thing.cabinet(c, 6, F + 4, t, Math.max(1, Math.floor(s.badges.length / 10)));
   if (own('tank')) thing.tank(c, 146, F + 4, t, Object.keys(s.caught).filter(f => f !== 'boot').slice(0, 10).map(f => [P.greyD, '#e78a7d', '#b7c46a', P.greyL, P.white, P.orange, '#2c3a5e', '#d9783a', P.red, P.leaf, '#c3cfda', P.orange, '#6b6a3a', P.glass, P.yellow][Object.keys(fish).indexOf(f) - 1]));
   if (own('machine')) thing.machine(c, 194, F + 6, t); if (own('radio')) { rect(c, 44, F - 8, 22, 12, P.woodL); rect(c, 44, F - 8, 22, 2, P.wood); thing.radio(c, 45, F - 8); if (t) for (let i = 0; i < 2; i++) { const k = (t * 0.6 + i / 2) % 1; c.globalAlpha = 1 - k; rect(c, 62 + k * 8, F - 26 - k * 16, 2, 2, P.ink); rect(c, 63 + k * 8, F - 30 - k * 16, 1, 5, P.ink); c.globalAlpha = 1; } }
-  if (own('piano')) thing.piano(c, 76, F + 5); if (own('kompang')) thing.kompang(c, 40, 42); if (own('lava')) thing.lava(c, 15, 49, t); if (own('bonsai')) thing.bonsai(c, 44, H - 2);
+  if (own('cup')) thing.cup(c, 200, H - 3); if (own('piano')) thing.piano(c, 76, F + 5); if (own('kompang')) thing.kompang(c, 40, 42); if (own('lava')) thing.lava(c, 15, 49, t); if (own('bonsai')) thing.bonsai(c, 44, H - 2);
   if (own('rug')) { c.save(); c.translate(68, H - 3); c.scale(2, 1.7); thing.rug(c, 0, 0); c.restore(); }
   if (own('guitar')) thing.guitar(c, 128, F + 3); if (own('telescope')) thing.telescope(c, 16, H - 1); if (own('beanbag')) thing.beanbag(c, 170, H - 3);
   person(c, lookOf(s), 112, H - 7);

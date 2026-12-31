@@ -9,12 +9,13 @@ import { webGoals, wrap } from '../engines/web.js';
 import { confetti, esc, head, rm } from './bits.js';
 
 const drafts = new Map(); // unfinished code or terminal, kept until the page closes
-const straight = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/\u2014/g, '--'); // phones like curly quotes
+export const straight = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/\u2014/g, '--'); // phones like curly quotes
 const indent = { python: [4, /:\s*$/], js: [2, /[{([]\s*$/], ts: [2, /[{([]\s*$/], c: [4, /[{([]\s*$/], lua: [2, /\b(then|do|else|repeat)\s*$|\bfunction\b.*\)\s*$/], web: [2, /<[a-z][^/>]*>\s*$|\{\s*$/] };
-const chips = { ts: ['  ', '(', ')', '{', '}', '[', ']', ': ', '=>', '=', '|', '<', '>', "'", '`', '${', ';', 'return '], c: ['    ', '(', ')', '{', '}', '[', ']', '"', ';', '=', '%d', '\\n', '&', '*', '+', 'return '], regex: ['\\d', '\\w', '\\b', '\\s', '[', ']', '(', ')', '+', '*', '?', '{', '}', '^', '$', '|', '.', '\\'], js: ['  ', '(', ')', '{', '}', '[', ']', '=>', '=', "'", '`', '${', '.', ';', 'return '], lua: ['  ', '(', ')', '{', '}', '[', ']', '=', '..', "'", 'local ', 'then', 'end', 'return '], web: ['  ', '<', '>', '/', '=', '"', '{', '}', ':', ';', '.', '-'], sql: ['SELECT ', '* ', 'FROM ', 'WHERE ', 'JOIN ', 'ON ', 'GROUP BY ', 'ORDER BY ', '=', '<', '>', "'", '%', '(', ')', ';'], python: ['    ', '(', ')', ':', '=', "'", '"', '[', ']', '{', '}', '_', '.', '>', 'return '], terminal: ['Tab', '↑', 'ls', 'cat ', 'git ', '|', '>', '-', '/', '.', '*', "'", '"', '_', '&&'] };
+export const chips = { ts: ['  ', '(', ')', '{', '}', '[', ']', ': ', '=>', '=', '|', '<', '>', "'", '`', '${', ';', 'return '], c: ['    ', '(', ')', '{', '}', '[', ']', '"', ';', '=', '%d', '\\n', '&', '*', '+', 'return '], regex: ['\\d', '\\w', '\\b', '\\s', '[', ']', '(', ')', '+', '*', '?', '{', '}', '^', '$', '|', '.', '\\'], js: ['  ', '(', ')', '{', '}', '[', ']', '=>', '=', "'", '`', '${', '.', ';', 'return '], lua: ['  ', '(', ')', '{', '}', '[', ']', '=', '..', "'", 'local ', 'then', 'end', 'return '], web: ['  ', '<', '>', '/', '=', '"', '{', '}', ':', ';', '.', '-'], sql: ['SELECT ', '* ', 'FROM ', 'WHERE ', 'JOIN ', 'ON ', 'GROUP BY ', 'ORDER BY ', '=', '<', '>', "'", '%', '(', ')', ';'], python: ['    ', '(', ')', ':', '=', "'", '"', '[', ']', '{', '}', '_', '.', '>', 'return '], terminal: ['Tab', '↑', 'ls', 'cat ', 'git ', '|', '>', '-', '/', '.', '*', "'", '"', '_', '&&'] };
 
 export class Work {
   constructor(el, game) { this.el = el; this.game = game; el.addEventListener('click', e => this.click(e)); el.addEventListener('close', () => { if (el.open) return; /* already reopened */ this.job = null; game.closed(); }); el.addEventListener('keydown', e => this.keys(e)); }
+  get ref() { return this.job.id; } // how a worker finds the job
   get web() { return this.job.skill === 'web'; }
   get terminal() { return this.job.skill === 'git' || this.job.skill === 'linux'; }
 
@@ -41,7 +42,7 @@ export class Work {
 
   given() {
     const j = this.job; let h = '';
-    if (j.skill === 'sql') h = `<h3>Tables</h3><ul class="tables">${sqlTables.map(([t, c]) => `<li><button data-peek="${t}">${t}</button> <span>${c}</span></li>`).join('')}</ul>${j.cols ? `<p>Columns, in order: ${esc(j.cols)}</p>` : ''}`;
+    if (j.skill === 'sql') h = `<h3>Tables</h3><ul class="tables">${(j.tables ?? sqlTables).map(([t, c]) => `<li><button data-peek="${t}">${t}</button> <span>${c}</span></li>`).join('')}</ul>${j.cols ? `<p>Columns, in order: ${esc(j.cols)}</p>` : ''}`;
     if (j.skill === 'regex') h = `<h3>Lines to search</h3>${table({ cols: ['Line', 'Find this'], rows: j.lines.map(([l, w]) => [l, w.join('  |  ') || 'nothing']) }, true)}`;
     if (j.runs?.[0] && Object.keys(j.runs[0].given).length) h = `<h3>Already set for you</h3><pre>${Object.entries(j.runs[0].given).map(([k, v]) => `${k} = ${esc(j.skill === 'c' && Array.isArray(v) ? `{${v.join(', ')}}` : JSON.stringify(v))}`).join('\n')}</pre>`;
     this.$('#given').innerHTML = h;
@@ -67,7 +68,7 @@ export class Work {
     this.busy = true;
     const slow = setTimeout(() => { if (token === this.token) box.innerHTML = `<p class="note">${this.kind === 'python' ? 'Starting real Python. The first time takes a few seconds (about 6 MB).' : this.kind === 'ts' ? 'Starting the TypeScript checker. The first time takes a few seconds.' : this.kind === 'sql' ? 'Opening the database…' : 'Starting…'}</p>`; }, 250);
     let r;
-    try { r = await ask(this.kind, { job: this.job.id, code, check }); } catch (e) { r = { err: e.message }; }
+    try { r = await ask(this.kind, { job: this.ref, code, check }); } catch (e) { r = { err: e.message }; }
     clearTimeout(slow);
     if (token !== this.token || !this.job) return;
     this.busy = false;
@@ -98,7 +99,7 @@ export class Work {
     const token = this.token, scr = this.$('#screen'), print = (t, c = '') => { const p = document.createElement('p'); p.className = c; p.textContent = t; scr.append(p); while (scr.childElementCount > 300) scr.firstChild.remove(); scr.scrollTop = scr.scrollHeight; };
     if (!edit) print(`${this.prompt()} ${line}`, 'cmd');
     try {
-      const r = await ask('terminal', { machine: this.m, job: this.job.id, line: edit ? undefined : line, edit });
+      const r = await ask('terminal', { machine: this.m, job: this.ref, line: edit ? undefined : line, edit });
       if (token !== this.token || !this.job) return;
       this.m = r.machine; drafts.set(this.job.id, this.m);
       if (r.res.clear) scr.innerHTML = '';
@@ -153,7 +154,7 @@ export class Work {
     else if (d.peek) this.peek(d.peek);
     else if (d.chip) { if (d.chip === 'Tab') this.complete(input); else if (d.chip === '↑') this.recall(input, -1); else input.setRangeText(d.chip, input.selectionStart, input.selectionEnd, 'end'); input.focus(); this.keep(); }
   }
-  async peek(t) { const token = this.token; try { const r = await ask('sql', { job: this.job.id, code: `SELECT * FROM ${t}` }); if (token === this.token && this.job) this.$('#result').innerHTML = `<p>All of ${t}:</p>${table(r.table)}`; } catch (e) { if (this.job) this.$('#result').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; } }
+  async peek(t) { const token = this.token; try { const r = await ask('sql', { job: this.ref, code: `SELECT * FROM ${t}` }); if (token === this.token && this.job) this.$('#result').innerHTML = `<p>All of ${t}:</p>${table(r.table)}`; } catch (e) { if (this.job) this.$('#result').innerHTML = `<p class="note bad">${esc(e.message)}</p>`; } }
   keep() {
     if (!this.job || this.terminal) return;
     drafts.set(this.job.id, this.$('#code').value);
@@ -177,4 +178,4 @@ export class Work {
   }
 }
 const lost = w => !goalsDone(w.job, w.m).every(Boolean);
-const table = (t, plain) => `<div class="scroll" tabindex="0"><table><thead><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.slice(0, 50).map(r => `<tr>${r.map(v => `<td>${v === null ? '<i>NULL</i>' : esc(typeof v === 'number' ? Math.round(v * 100) / 100 : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${plain ? '' : `<p class="dim">${t.rows.length} row${t.rows.length === 1 ? '' : 's'}${t.rows.length > 50 ? ', first 50 shown' : ''}</p>`}`;
+export const table = (t, plain) => `<div class="scroll" tabindex="0"><table><thead><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.slice(0, 50).map(r => `<tr>${r.map(v => `<td>${v === null ? '<i>NULL</i>' : esc(typeof v === 'number' ? Math.round(v * 100) / 100 : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${plain ? '' : `<p class="dim">${t.rows.length} row${t.rows.length === 1 ? '' : 's'}${t.rows.length > 50 ? ', first 50 shown' : ''}</p>`}`;

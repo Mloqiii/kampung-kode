@@ -6,6 +6,7 @@ export function readPattern(code) {
 }
 // With ( ) in a job that asks for groups, only the pieces inside the brackets count.
 const found = (re, line, groups) => [...line.matchAll(re)].flatMap(m => groups ? m.slice(1) : m[0] === '' ? [] : [m[0]]);
+export const pieces = (code, lines) => { const re = readPattern(code); return lines.map(l => found(re, l)); };
 const say = a => a.length ? a.map(x => x ?? '(nothing)').join('  |  ') : 'nothing';
 export function runRegex(job, code, check) {
   const re = readPattern(code), rows = job.lines.map(([line, want]) => { const got = found(re, line, job.groups), ok = say(got) === say(want); return [ok ? '✓' : '✗', line, say(got), say(want)]; });

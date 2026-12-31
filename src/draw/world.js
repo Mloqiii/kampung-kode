@@ -5,7 +5,7 @@ import { growing } from './items.js';
 import { pet, petNames } from './pets.js';
 import { P, disc, lamp, lantern, mural, palm, person, rect, sign, signWidth, thing, tree, vehicle } from './sprites.js';
 
-export const WIDTH = 2080;
+export const WIDTH = 2250;
 const LAKE = 140;
 export const places = [
   { id: 'home', name: 'Home', x: 100, half: 52 },
@@ -20,8 +20,9 @@ export const places = [
   { id: 'lake', name: 'The lake', x: 1655, half: 58 },
   { id: 'tower', name: 'The Bug tower', x: 1842, half: 44 },
   { id: 'biz', name: 'Business centre', x: 1988, half: 52 },
+  { id: 'duel', name: 'The Colosseum', x: 2150, half: 66 },
 ];
-const LAMPS = [22, 250, 415, 585, 750, 925, 1040, 1230, 1412, 1545, 1778, 1936, 2060];
+const LAMPS = [22, 250, 415, 585, 750, 925, 1040, 1230, 1412, 1545, 1778, 1936, 2060, 2240];
 const SKY = { morning: ['#6ec6e8', '#fbe3c0'], noon: ['#3fa4e0', '#c4ecf4'], sunset: ['#4b4aa0', '#ff9a62'], night: ['#12143a', '#3a3f7e'] };
 export const phaseOf = s => ['morning', 'morning', 'noon', 'noon', 'sunset', 'sunset'][s.dayJobs] ?? 'night';
 export const sky = phase => SKY[phase];
@@ -148,6 +149,15 @@ function centre(c, x, y, lit, own) {
   for (let i = 0; i < Math.min(6, own); i++) { rect(c, x + 6 + i * 17, y - 100, 1, 13, P.greyD); rect(c, x + 7 + i * 17, y - 100, 8, 5, [P.red, P.sky, P.leaf, P.pink, P.yellow, P.white][i]); }
 }
 
+function colosseum(c, x, y, lit) { // two rows of arches, broken on the right side like the old one
+  const S = '#e3cfa4', D = '#b99c6b', arch = (a, b, w, h, col) => { rect(c, a + 1, b - 1, w - 2, 1, col); rect(c, a, b, w, h, col); };
+  rect(c, x, y - 48, 132, 48, S); rect(c, x + 4, y - 84, 100, 36, S); rect(c, x + 104, y - 72, 10, 24, S); rect(c, x + 114, y - 60, 8, 12, S); rect(c, x + 2, y - 88, 78, 4, D); rect(c, x + 80, y - 86, 14, 3, D); rect(c, x - 2, y - 50, 136, 3, D); rect(c, x - 2, y - 4, 136, 4, D);
+  for (let i = 0; i < 6; i++) arch(x + 10 + i * 16, y - 78, 9, 22, lit ? P.glow : '#6b5a48'); for (const k of [6, 24, 96, 114]) arch(x + k, y - 36, 12, 32, lit ? P.glow : '#6b5a48'); for (let i = 0; i < 26; i++) rect(c, x + 3 + i * 37 % 124, y - 44 + i * 23 % 38, 3, 1, D);
+  for (const k of [12, 44, 76]) { rect(c, x + k, y - 104, 1, 17, P.woodD); rect(c, x + k + 1, y - 104, 11, 7, k === 44 ? P.yellow : P.red); rect(c, x + k + 1, y - 102, 11, 2, P.white); }
+  rect(c, x + 42, y - 40, 48, 40, D); board(c, 'ARENA', x + 66, y - 47, P.redD, P.yellow); disc(c, x + 66, y - 20, 13, P.ink); rect(c, x + 53, y - 20, 27, 20, P.ink); for (let i = 0; i < 25; i += 5) rect(c, x + 55 + i, y - 28, 1, 28, P.greyD); for (let i = 0; i < 24; i += 7) rect(c, x + 54, y - 22 + i, 25, 1, P.greyD);
+  for (const k of [46, 84]) { rect(c, x + k, y - 24, 2, 9, P.woodD); disc(c, x + k + 1, y - 27, 3, P.orange); rect(c, x + k, y - 28, 2, 3, P.yellow); }
+}
+
 const folk = Object.entries(friends).map(([id, f]) => ({ id, ...f }));
 
 export class World {
@@ -184,7 +194,7 @@ export class World {
     rect(c, 0, G + 32, WIDTH, this.h - G, P.leaf);
     for (let y = G + 36, r = 0; y < this.h; y += 5 + r, r++) { rect(c, 0, y, WIDTH, 2 + (r >> 1), '#8fd4d9'); for (let x = r * 5 % 9; x < WIDTH; x += 7 + r) { rect(c, x, y - 2, 1, 4, P.green); rect(c, x + 2, y - 1, 1, 3, P.greenD); } }
     if (s.things.includes('trees')) for (const x of [212, 268, 398, 568, 735, 905, 1050, 1192, 1362, 1575, 1752, 1896, 2062]) tree(c, x, G + 1); else for (const x of [232, 568, 905, 1050, 1362, 1756, 2062]) tree(c, x, G + 1, 1);
-    homeDraw[s.home](c, 50, G, lit); kopitiam(c, 275, G, lit); office(c, 433, G, lit, s.things.includes('mural')); kedai(c, 602, G, lit); garage(c, 759, G, lit); agent(c, 936, G, lit); butik(c, 1082, G, lit); arcade(c, 1240, G, lit); lake(c, 1600, G, this.h - G + 8); garden(c, s, 1422, G); tower(c, 1798, G, lit, s.tower); centre(c, 1936, G, lit, Object.keys(s.shops).length); if (s.things.includes('statue')) thing.statue(c, 1904, G + 2);
+    homeDraw[s.home](c, 50, G, lit); kopitiam(c, 275, G, lit); office(c, 433, G, lit, s.things.includes('mural')); kedai(c, 602, G, lit); garage(c, 759, G, lit); agent(c, 936, G, lit); butik(c, 1082, G, lit); arcade(c, 1240, G, lit); lake(c, 1600, G, this.h - G + 8); garden(c, s, 1422, G); tower(c, 1798, G, lit, s.tower); centre(c, 1936, G, lit, Object.keys(s.shops).length); colosseum(c, 2084, G, lit); if (s.things.includes('statue')) thing.statue(c, 1904, G + 2);
     if (s.things.includes('flags')) for (let x = 0; x < 1590; x += 160) thing.flags(c, x, G - 74, 0, 160);
     const parked = s.vehicles.filter(v => v !== 'walk' && v !== s.vehicle).slice(-2); parked.forEach((v, i) => vehicle(c, v, 184 + i * 52, G + 3 + i));
     for (const x of LAMPS) lamp(c, x, G + 5);

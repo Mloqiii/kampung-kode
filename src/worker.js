@@ -11,7 +11,7 @@ import { callJs } from './engines/js.js';
 import { callLua } from './engines/lua.js';
 import { callTyped, compileTs } from './engines/ts.js';
 import { callC } from './engines/c.js';
-import { runRegex } from './engines/regex.js';
+import { pieces, runRegex } from './engines/regex.js';
 import luaWasm from 'wasmoon/dist/glue.wasm?url';
 
 let SQL, py, lua, c, ts;
@@ -26,22 +26,23 @@ const ready = {
   sql: () => SQL ??= initSqlJs({ locateFile: () => wasm }),
   python: base => py ??= import('pyodide').then(m => m.loadPyodide({ indexURL: base + 'pyodide/', jsglobals: {} })).then(callPython).catch(e => { py = null; throw e; }),
 };
-const code = (call, { job, code, check, made }) => (check ? checkCode : runCode)(made ? callTyped(call, made) : call, jobById[job], code);
+const find = job => typeof job === 'string' ? jobById[job] : job; // a duel sends the whole job, the office only its id
+const code = (call, { job, code, check, made }) => (check ? checkCode : runCode)(made ? callTyped(call, made) : call, find(job), code);
 const kinds = {
   terminal(_, { machine, job, line, edit }) {
     if (edit) writeFile(machine, edit.path, edit.data);
     const res = line === undefined ? { out: '' } : run(machine, line);
-    return { machine, res, goals: goalsDone(jobById[job], machine) };
+    return { machine, res, goals: goalsDone(find(job), machine) };
   },
   sql(SQL, { job, code, check }) {
-    if (check) return checkSql(SQL, jobById[job], sqlSets, code);
-    const r = runSql(SQL, sqlSets[0], code);
+    if (check) return checkSql(SQL, find(job), sqlSets, code);
+    const r = runSql(SQL, (find(job).sets ?? sqlSets)[0], code);
     r.db.close();
     return { table: r.result };
   },
   python: code, js: code, lua: code, c: code,
-  tsc: (make, { job, code }) => make(code, jobById[job].runs?.[0].given ?? {}, jobById[job].tests ?? []),
-  regex: (_, { job, code, check }) => runRegex(jobById[job], code, check),
+  tsc: (make, { job, code }) => make(code, find(job).runs?.[0].given ?? {}, find(job).tests ?? []),
+  regex: (_, { job, code, check, lines }) => lines ? pieces(code, lines) : runRegex(find(job), code, check),
 };
 self.onmessage = async ({ data: { id, kind, data, base } }) => {
   try {

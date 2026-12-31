@@ -1,0 +1,104 @@
+// Duel questions must be fair (our own answer passes, an empty one does not) and the referee must follow the rules.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import initSqlJs from 'sql.js';
+import ts from 'typescript';
+import JSCPP from 'JSCPP';
+import { loadPyodide } from 'pyodide';
+import { LuaFactory } from 'wasmoon';
+import { JSDOM } from 'jsdom';
+import { build, idsFor, skills } from '../server/src/bank/index.js';
+import { choices } from '../server/src/bank/choices.js';
+import { logic, logical } from '../server/src/bank/logic.js';
+import { dice } from '../server/src/bank/dice.js';
+import { answer, canStart, giveUp, gone, GRACE, join, leave, newDuel, playerOf, READ, SECTIONS, start, tick, view, wakeAt } from '../server/src/duel.js';
+import { runCode } from '../src/engines/check.js';
+import { callPython } from '../src/engines/python.js';
+import { callJs } from '../src/engines/js.js';
+import { callLua } from '../src/engines/lua.js';
+import { callC } from '../src/engines/c.js';
+import { callTyped, compileTs } from '../src/engines/ts.js';
+import { runSql } from '../src/engines/sql.js';
+import { pieces } from '../src/engines/regex.js';
+import { testOf, webGoals, wrap } from '../src/engines/web.js';
+import { makeMachine, run } from '../src/engines/shell.js';
+import { act, newGame } from '../src/game/rules.js';
+import { load } from '../src/game/save.js';
+import { mayPaste, remember } from '../src/ui/nopaste.js';
+
+const SQL = await initSqlJs(), lib = new URL('../node_modules/typescript/lib/', import.meta.url);
+const make = compileTs(ts, Object.fromEntries(fs.readdirSync(lib).filter(f => /^lib\.(es5|decorators|es201[5-9])/.test(f)).map(f => [f, fs.readFileSync(new URL(f, lib), 'utf8')])));
+const call = { ts: (c, g, t) => callTyped(callJs, make(c, g, t))(c, g, t), c: callC(JSCPP), python: callPython(await loadPyodide({ jsglobals: {} })), js: callJs, lua: callLua(new LuaFactory()) };
+const out = async (skill, code, given = {}) => { const r = await runCode(call[skill], { skill, runs: [{ given }] }, code); assert.ok(!r.err, `${skill}\n${code}\n${r.err}`); return r.out; };
+const SEEDS = [1, 77, 4242, 99991, 3000000019];
+
+async function work(skill, show, code) { // the same as the desk in the browser does
+  if (call[skill]) { const a = []; for (const g of show.given) a.push(await out(skill, code, g)); return a; }
+  if (skill === 'sql') return show.sets.map(s => runSql(SQL, s, code).result?.rows ?? null);
+  if (skill === 'regex') return pieces(code, [...show.lines.map(l => l[0]), ...show.more]);
+  if (skill === 'web') return webGoals({ goals: show.goals.map(([t, g]) => [t, testOf(g)]) }, new JSDOM(wrap(code)).window);
+  return code.split('\n');
+}
+for (const skill of skills) test(`${skill}: every scenario can be solved`, async () => {
+  assert.ok(idsFor(1, skill).length >= 5);
+  for (const id of idsFor(1, skill)) for (const seed of SEEDS) {
+    const q = build(1, id, seed), sent = JSON.parse(JSON.stringify(q.show)), r = q.check(JSON.parse(JSON.stringify(await work(skill, sent, q.solution))));
+    assert.ok(r.ok, `${id} ${seed}: ${r.why}\n${q.solution}`); assert.ok(!JSON.stringify(sent).includes(q.solution), id);
+    for (const bad of [undefined, null, 'x', {}, [], [null], Array(9).fill(''), Array(400).fill('ls')]) assert.equal(q.check(bad).ok, false, id);
+  }
+});
+test('logic: the answers are what really comes out', async () => {
+  for (const id of Object.keys(logic)) for (const seed of SEEDS) {
+    const q = logical(id, dice(seed)), x = q.raw, { skill } = logic[id]; assert.equal(q.check(` ${q.right.toUpperCase()} `).ok, true, id); for (const bad of ['', undefined, null, {}, q.right + 'x']) assert.equal(q.check(bad).ok, false, id); assert.ok(!('right' in q.show || 'a' in q.show));
+    if (call[skill]) assert.equal((await out(skill, x.code)).trim(), q.right, x.code);
+    if (x.sql) { const { rows } = runSql(SQL, x.sql[0], x.sql[1]).result ?? { rows: [] }; assert.equal(String(x.rows ? rows.length : rows[0][0]), q.right, x.code); }
+    if (x.run) { const m = makeMachine({ files: { [x.run[0]]: x.run[1].join('\n') + '\n' } }); assert.equal(run(m, x.run[2]).out.trim(), q.right, x.code); }
+    if (x.re) assert.equal(String((x.re[1].match(new RegExp(x.re[0], 'g')) ?? []).length), q.right);
+    if (x.first) assert.equal(x.first[1].match(x.first[0])[0], q.right);
+  }
+});
+test('multiple choice: four different answers, one is right, no question twice', () => {
+  const all = Object.entries(choices); assert.equal(new Set(all.map(([, q]) => q[2] + q[0])).size, all.length); assert.ok(all.length > 200);
+  for (const [id, q] of all) { assert.equal(new Set([q[3], ...q[4]]).size, 4, q[2]); const b = build(0, id, 5); assert.ok(b.show.options.includes(b.right)); assert.equal(b.check(b.right).ok, true); assert.equal(b.check(q[4][0]).ok, false); }
+  for (const s of skills) assert.ok(idsFor(0, s).length >= 20 && idsFor(2, s).length >= 15, s); // more than three duels without the same question
+});
+
+const T = 1e6, pair = () => { const s = newDuel('ABCDE'); for (const id of [1, 2]) assert.equal(join(s, { id, name: 'P' + id, look: {}, known: ['sql', id === 1 ? 'c' : 'lua'] }), null); return s; };
+const begin = () => { const s = pair(); let n = 1; for (const p of s.players) p.ready = true; assert.ok(canStart(s)); start(s, 'sql', SECTIONS.map((x, k) => idsFor(k, 'sql').slice(0, x.count)), () => n++, T); tick(s, T + READ); assert.equal(s.phase, 'play'); return s; };
+const right = (s, id, n) => { const q = playerOf(s, id).qs[s.section][n]; return build(s.section, q.id, q.seed).right; };
+const all = (s, id, now, good) => { const k = s.section; for (let n = 0; n < SECTIONS[k].count; n++) answer(s, id, k, n, n < good ? right(s, id, n) : 'wrong', now); };
+
+test('a duel from start to end: points, time and who wins', () => {
+  const s = begin(); let now = T + READ + 1000; all(s, 1, now, 5); assert.equal(playerOf(s, 1).score, 50); assert.equal(s.phase, 'play'); assert.equal(answer(s, 1, 0, 0, right(s, 1, 0), now), null, 'no second try');
+  all(s, 2, now + 5000, 3); assert.deepEqual([s.phase, s.section], ['intro', 1]); assert.equal(answer(s, 2, 1, 0, [], now), null, 'not before it starts');
+  tick(s, wakeAt(s)); assert.equal(s.phase, 'play'); now = s.began; assert.equal(answer(s, 2, 1, 0, [], now + 1).ok, false); const q = build(1, s.players[1].qs[1][0].id, s.players[1].qs[1][0].seed);
+  assert.equal(answer(s, 2, 1, 0, q.show.sets.map(x => runSql(SQL, x, q.solution).result.rows), now + 9000).ok, true, 'a scenario may be tried again'); giveUp(s, 1, now + 10000); assert.equal(s.section, 2);
+  tick(s, wakeAt(s)); all(s, 1, s.began + 1000, 3); tick(s, s.until); assert.equal(s.phase, 'over'); assert.deepEqual(s.players.map(p => p.score), [110, 90]); assert.deepEqual([s.result.winner, s.result.why], [1, 'points']); assert.equal(s.players[0].ms, 1000 + 300000 + 1000);
+  const v = view(s, 2, 0); assert.equal(v.result.won, false); assert.equal(v.review[0].length, 5);
+});
+test('the same points: the faster one wins, and nobody wins an exact draw', () => {
+  for (const [late, want] of [[3000, 1], [0, null]]) { const s = begin(); for (let k = 0; k < 3; k++) { if (s.phase === 'intro') tick(s, s.until); if (k === 1) { giveUp(s, 1, s.began + 5); giveUp(s, 2, s.began + 5); continue; } const at = s.began + 1000; all(s, 1, at, 1); all(s, 2, at + late, 1); } assert.equal(s.result.winner, want); assert.equal(s.result.why, want ? 'time' : 'draw'); }
+});
+test('what a player may see: no answers and no questions of the other', () => {
+  const s = begin(), v = JSON.stringify(view(s, 1, T)); for (const w of ['seed', '"why"', 'right', 'solution', '"qs"']) assert.ok(!v.includes(w), w); assert.equal(answer(s, 1, 1, 0, [], T + READ + 1), null, 'only the open part'); assert.equal(answer(s, 1, 0, 9, 'x', T + READ + 1), null); assert.equal(answer(s, 1, 0, '__proto__', 'x', T + READ + 1), null); assert.equal(answer(s, 9, 0, 0, 'x', T + READ + 1), null);
+  assert.equal(answer(s, 1, 0, 0, right(s, 1, 0), s.until), null, 'too late');
+});
+test('lost connections: half a minute to come back', () => {
+  let s = begin(); gone(s, 2, T + 6000); assert.equal(wakeAt(s), T + 6000 + GRACE); assert.equal(join(s, { id: 2, name: 'P2', look: {}, known: [] }), null); tick(s, T + 6000 + GRACE); assert.equal(s.phase, 'play');
+  gone(s, 2, T + 8000); tick(s, T + 8000 + GRACE); assert.deepEqual([s.result.winner, s.result.why], [1, 'left']);
+  s = begin(); gone(s, 1, T + 6000); gone(s, 2, T + 9000); tick(s, T + 6000 + GRACE); assert.equal(s.phase, 'play', 'the other one may still come back'); tick(s, wakeAt(s)); assert.deepEqual([s.result.winner, s.result.why], [null, 'empty']);
+  s = begin(); leave(s, 1); assert.deepEqual([s.phase, s.result.winner], ['over', 2]); assert.match(join(begin(), { id: 3, known: [] }), /full/);
+});
+test('a room: ready, nothing in common, and somebody new', () => {
+  const s = pair(); for (const p of s.players) p.ready = true; s.players[1].known = ['lua']; assert.equal(canStart(s), false); leave(s, 2); assert.equal(s.players.length, 1); assert.equal(join(s, { id: 3, name: 'P3', known: ['sql'] }), null);
+  gone(s, 3, T); assert.equal(join(s, { id: 4, name: 'P4', known: ['sql'] }), null); assert.deepEqual(s.players.map(p => p.id), [1, 4]);
+});
+test('prizes: paid once, only real items, kept in the save', () => {
+  const s = newGame({ name: 'A' }), prize = { id: 7, money: 150, xp: 60, item: 'gladiator' }, { state: a, news } = act(s, { type: 'duelPrize', prize }), gifts = news.reduce((t, x) => t + (x.gift ?? 0), 0);
+  assert.equal(a.money, s.money + 150 + gifts); assert.equal(a.xp, s.xp + 60); assert.ok(a.hats.includes('gladiator')); const b = act(a, { type: 'duelPrize', prize }).state; assert.equal(b.money, a.money);
+  const c = act(a, { type: 'duelPrize', prize: { id: 8, money: 0, xp: 0, item: 'crown' } }).state; assert.deepEqual(c.hats, a.hats); for (const bad of [null, {}, { id: 9, money: 1e9, xp: 0 }, { id: 9, money: -5, xp: 0 }]) assert.throws(() => act(s, { type: 'duelPrize', prize: bad }));
+  for (const [kind, id] of [['hat', 'gladiator'], ['outfit', 'champion'], ['thing', 'cup']]) assert.throws(() => act({ ...a, money: 1e6, hats: ['none'] }, { type: 'buy', kind, id }), /colosseum|room|house/i);
+  assert.deepEqual(load({ getItem: () => JSON.stringify(a) }).prizes, [7]);
+});
+test('pasting: my own text yes, text from outside no', () => { assert.equal(mayPaste('print(1)'), false); remember('for x in a:\n  y'); assert.equal(mayPaste('for x in a:\r\n  y\r\n'), true); assert.equal(mayPaste('something else'), false); assert.equal(mayPaste(''), false); remember(''); assert.equal(mayPaste('for x in a:\n  y'), true); });

@@ -30,7 +30,8 @@ The game saves by itself in your browser, and you can save to a file from your p
 - **HTML and CSS** are drawn live in a locked frame with no scripts and no network, and the checks look at the finished page.
 - **Linux and Git** are simulated in `src/engines`, with files, pipes, permissions, commits, merges and remotes.
 - Your code runs in a separate worker that is stopped after 5 seconds. It cannot freeze the page or reach your save.
-- **Rules are separate from drawing.** `src/game/rules.js` takes a state and an action and returns a new state, with no screen, clock or storage. A multiplayer server could run the same file, but it must also check the answers itself.
+- **Rules are separate from drawing.** `src/game/rules.js` takes a state and an action and returns a new state, with no screen, clock or storage.
+- **Duels** in the colosseum are live between two players. A small server on Cloudflare Workers, with one Durable Object for each room, picks the questions, keeps the time and counts the points. Code runs in the player's own browser on data from the server, and the server checks what came out. Players need only a nickname and a secret code; the server stores a hash of the code.
 
 | Folder | What is inside |
 |---|---|
@@ -40,6 +41,7 @@ The game saves by itself in your browser, and you can save to a file from your p
 | `src/draw` | All the pixel art and the logo |
 | `src/sound` | The songs and sound effects |
 | `src/ui` | The screens and arcade games |
+| `server` | The duel server, its rules and its questions |
 
 ## Run it
 
@@ -52,7 +54,15 @@ npm test
 npm run build
 ```
 
-The tests solve every job with its sample answer, make sure an empty answer fails, and check pay, prices and saving.
+For duels, start the server too:
+
+```
+cd server
+npm install
+npm run dev
+```
+
+The tests solve every job with its sample answer, make sure an empty answer fails, and check pay, prices and saving. They also play duels and solve every kind of duel question.
 
 ## Credits
 

@@ -22,7 +22,7 @@ export function clean(raw) {
     homes: list(raw.homes, homes, ['room']), vehicles: list(raw.vehicles, vehicles, ['walk']), things: list(raw.things, things),
     hats: list(raw.hats, hats, ['none']), outfits: list(raw.outfits, outfits, ['plain']), combo: num(raw.combo, 0), tickets: num(raw.tickets, 5, MAX_TICKETS), // saves from the first version start with 5 tickets
     bag: counts(raw.bag, items), caught: counts(raw.caught, fish), grown: counts(raw.grown, crops), friends: counts(raw.friends, friends), best: counts(raw.best, games),
-    cooked: counts(raw.cooked, dishes), found: counts(raw.found, finds), tower: num(raw.tower, 0, monsters.length), dug: num(raw.dug, 0),
+    cooked: counts(raw.cooked, dishes), found: counts(raw.found, finds), prizes: (Array.isArray(raw.prizes) ? raw.prizes : []).filter(Number.isInteger).slice(-200), tower: num(raw.tower, 0, monsters.length), dug: num(raw.dug, 0),
     shops: Object.fromEntries(Object.entries(counts(raw.shops, shops)).map(([k, v]) => [k, Math.min(SIZE, v)])), talents: Object.fromEntries(Object.entries(counts(raw.talents, talents)).map(([k, v]) => [k, Math.min(STEPS, v)])),
     talked: marks(raw.talked), gave: marks(raw.gave),
     badges: list(raw.badges, Object.fromEntries(achievements.map(a => [a.id, 1]))) });

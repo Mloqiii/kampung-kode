@@ -16,7 +16,7 @@ export function newGame({ name = 'Player', look = {}, seed = 1 } = {}) {
     homes: ['room'], home: 'room', vehicles: ['walk'], vehicle: 'walk', things: [], eaten: {}, badges: [],
     daily: null, streak: { count: 0, last: null }, combo: 0, tickets: 2, quests: [],
     hats: ['none'], hat: 'none', outfits: ['plain'], outfit: 'plain', garden: [], bag: {}, caught: {}, grown: {}, friends: {}, talked: {}, gave: {}, best: {},
-    talents: {}, shops: {}, cooked: {}, found: {}, tower: 0, dug: 0,
+    talents: {}, shops: {}, cooked: {}, found: {}, tower: 0, dug: 0, prizes: [],
     stats: { earned: 0, noHint: 0, hints: 0, comeback: 0, bestDay: 0, expert: 0, practice: 0, rainJobs: 0, bestStreak: 0, jobs: 0, harder: 0, daily: 0, bestCombo: 0, quests: 0, plays: 0, chats: 0, gifts: 0, sold: 0, pats: 0, casts: 0, master: 0, fights: 0, unhurt: 0, planted: 0, shopEarned: 0, homemade: 0, homeMeals: 0 } });
 }
 // Keeps three goals on the town board. A finished goal is replaced the next morning.
@@ -186,6 +186,7 @@ const actions = {
     if (!has(all, id)) no('Not for sale');
     if (s[own].includes(id)) no('You already own this.');
     if (all[id].from) no('This is a present from a friend.');
+    if (all[id].won) no('You can only win this in the colosseum.');
     spend(s, price(s, kind, id));
     s[own].push(id);
     if (kind !== 'thing') s[kind] = id;
@@ -288,6 +289,14 @@ const actions = {
     if (first) { s.tower = floor; pay = towerPay({ ...s, tower: floor - 1 }, floor); xp = floor * 6; } else if (s.tickets > 0) { s.tickets--; pay = towerPay(s, floor); }
     s.money += pay; s.stats.earned += pay; s.xp += xp; s.stats.fights++; if (unhurt === true) s.stats.unhurt++;
     news.push({ type: 'beat', floor, first, pay, xp });
+  },
+  // The server decides who won and what the prize is. The id makes sure that a prize is paid once.
+  duelPrize(s, { prize: p }, news) {
+    if (!Number.isInteger(p?.id) || ![p.money, p.xp].every(n => Number.isInteger(n) && n >= 0 && n <= 500)) no('This prize cannot be read.');
+    if (s.prizes.includes(p.id)) return;
+    s.prizes = [...s.prizes, p.id].slice(-200); s.money += p.money; s.stats.earned += p.money; s.xp += p.xp; let name = null;
+    for (const [all, own] of [[hats, 'hats'], [outfits, 'outfits'], [things, 'things']]) if (typeof p.item === 'string' && has(all, p.item) && all[p.item].won) { name = all[p.item].name; if (!s[own].includes(p.item)) s[own].push(p.item); }
+    news.push({ type: 'duelPrize', money: p.money, xp: p.xp, item: name && p.item, name });
   },
   dig(s, _, news) {
     if (s.dug === s.day) no('Nothing more to find today. Look again tomorrow.');

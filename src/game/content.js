@@ -73,6 +73,7 @@ export const foods = {
 };
 
 export const things = {
+  cup: { name: 'Colosseum trophy', price: 0, where: 'won', won: 3, about: 'It stands in your living room.' },
   lamp: { name: 'Reading lamp', price: 40, where: 'room', about: 'Warm light for late nights.' },
   plant: { name: 'Monstera plant', price: 60, where: 'room', about: 'Looks good on video calls.' },
   fan: { name: 'Standing fan', price: 120, where: 'room', about: 'Jobs use 1 less energy.', perk: { energy: 1 } },
@@ -134,9 +135,10 @@ export const hats = {
   pirate: { name: 'Pirate hat', price: 240 }, space: { name: 'Space helmet', price: 900 }, crown: { name: 'Golden crown', price: 5000 },
   straw: { name: 'Straw hat', price: 0, from: 'arun' }, headset: { name: 'Gamer headset', price: 0, from: 'adam' }, flower: { name: 'Hibiscus flower', price: 0, from: 'mei' },
   ears: { name: 'Cat ears', price: 95 }, cowboy: { name: 'Cowboy hat', price: 130 }, wizard: { name: 'Wizard hat', price: 600 }, halo: { name: 'Halo', price: 1500 }, helm: { name: 'Knight helmet', price: 0, from: 'hana' },
+  gladiator: { name: 'Gladiator helmet', price: 0, won: 1 }, laurel: { name: 'Laurel wreath', price: 0, won: 10 }, // `won` is how many duels it takes
 };
 export const outfits = {
-  plain: { name: 'Plain shirt', price: 0 }, stripes: { name: 'Striped shirt', price: 50 }, football: { name: 'Football kit', price: 95 }, batik: { name: 'Batik shirt', price: 160 }, hoodie: { name: 'Coder hoodie', price: 220 }, suit: { name: 'Sharp suit', price: 650 }, gold: { name: 'Gold jacket', price: 3500 },
+  plain: { name: 'Plain shirt', price: 0 }, champion: { name: 'Champion belt', price: 0, won: 5 }, stripes: { name: 'Striped shirt', price: 50 }, football: { name: 'Football kit', price: 95 }, batik: { name: 'Batik shirt', price: 160 }, hoodie: { name: 'Coder hoodie', price: 220 }, suit: { name: 'Sharp suit', price: 650 }, gold: { name: 'Gold jacket', price: 3500 },
   baju: { name: 'Baju Melayu', price: 180 }, raincoat: { name: 'Yellow raincoat', price: 120 }, robot: { name: 'Robot suit', price: 1200 }, knight: { name: 'Shining armour', price: 2200 },
 };
 
