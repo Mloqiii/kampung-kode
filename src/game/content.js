@@ -254,6 +254,7 @@ export const events = {
   ts: { weight: 7, name: 'The strict boss visits', text: 'TypeScript jobs pay 50% more today.', skill: 'ts' },
   c: { weight: 7, name: 'Old machines wake up', text: 'C jobs pay 50% more today.', skill: 'c' },
   regex: { weight: 7, name: 'Messy data day', text: 'Regex jobs pay 50% more today.', skill: 'regex' },
+  java: { weight: 7, name: 'The bank is hiring', text: 'Java jobs pay 50% more today.', skill: 'java' },
   study: { weight: 7, name: 'Study day', text: 'Every job gives 50% more experience today.', xp: 1.5 },
   tourists: { weight: 7, name: 'A bus full of tourists', text: 'Your businesses earn double today.', biz: 2 },
   fair: { weight: 9, name: 'Fun fair', text: 'Arcade prizes are doubled today.', prize: 2 },
@@ -326,7 +327,9 @@ export const achievements = [
   ach('ts', 'Exactly my type', 'Finish every TypeScript job', s => doneIn(s, 'ts') >= total('ts')),
   ach('c', 'Close to the metal', 'Finish every C job', s => doneIn(s, 'c') >= total('c')),
   ach('regex', '^Found.it$', 'Finish every Regex job', s => doneIn(s, 'regex') >= total('regex')),
-  ach('ten', 'Speaks ten languages', 'Finish a job in all ten skills', s => Object.keys(skills).every(k => doneIn(s, k))),
+  ach('java', 'Strong coffee', 'Finish every Java job', s => doneIn(s, 'java') >= total('java')),
+  ach('ten', 'Speaks ten languages', 'Finish a job in ten skills', s => Object.keys(skills).filter(k => doneIn(s, k)).length >= 10),
+  ach('eleven', 'Speaks every language', 'Finish a job in every skill', s => Object.keys(skills).every(k => doneIn(s, k))),
   ach('master1', 'Master class', 'Finish a Master job', s => s.stats.master >= 1),
   ach('master7', 'Seven masters', 'Finish a Master job in seven skills', s => Object.keys(skills).filter(k => jobs.some(j => j.skill === k && j.tier === 5 && s.done[j.id])).length >= 7),
   ach('deep', 'Down the rabbit hole', 'Finish 10 jobs in one skill', s => Object.keys(skills).some(k => doneIn(s, k) >= 10)),
@@ -422,7 +425,7 @@ export const achievementGift = 25;
 /* ---------- people who bring jobs: [skin, hair, shirt] ---------- */
 const clients = {
   'Mak Cik Rosnah': [1, 2, 1], 'Hafiz the student': [2, 0, 3], 'Uncle Lim': [0, 0, 1], 'Kak Priya': [2, 1, 4], 'The auditor from KL': [1, 0, 0], 'The bank officer': [0, 1, 0], Jo: [3, 4, 2],
-  'The start-up founder': [1, 4, 4], 'Abang Din': [2, 0, 2], 'Cikgu Salmah': [1, 2, 4], 'Teacher Salmah': [1, 2, 4], 'Nurse Lina': [1, 1, 5],
+  'The start-up founder': [1, 4, 4], 'Abang Din': [2, 0, 2], 'Cikgu Salmah': [1, 2, 4], 'Teacher Salmah': [1, 2, 4], 'Nurse Lina': [1, 1, 5], 'Encik Razak': [2, 0, 4],
 };
 export function clientLook(name) { // friends keep their own face, also as "Adam the gamer"
   const [skin, hair, shirt] = clients[name] ?? []; return hair === undefined ? Object.values(friends).find(f => f.name === name.split(' the ')[0])?.look : { skin, hair, shirt };

@@ -18,6 +18,7 @@ import { callPython } from '../src/engines/python.js';
 import { callJs } from '../src/engines/js.js';
 import { callLua } from '../src/engines/lua.js';
 import { callC } from '../src/engines/c.js';
+import { java } from './real-java.js';
 import { callTyped, compileTs } from '../src/engines/ts.js';
 import { runSql } from '../src/engines/sql.js';
 import { pieces } from '../src/engines/regex.js';
@@ -30,7 +31,7 @@ import { mayPaste, remember } from '../src/ui/nopaste.js';
 
 const SQL = await initSqlJs(), lib = new URL('../node_modules/typescript/lib/', import.meta.url);
 const make = compileTs(ts, Object.fromEntries(fs.readdirSync(lib).filter(f => /^lib\.(es5|decorators|es201[5-9])/.test(f)).map(f => [f, fs.readFileSync(new URL(f, lib), 'utf8')])));
-const call = { ts: (c, g, t) => callTyped(callJs, make(c, g, t))(c, g, t), c: callC(JSCPP), python: callPython(await loadPyodide({ jsglobals: {} })), js: callJs, lua: callLua(new LuaFactory()) };
+const call = { java, ts: (c, g, t) => callTyped(callJs, make(c, g, t))(c, g, t), c: callC(JSCPP), python: callPython(await loadPyodide({ jsglobals: {} })), js: callJs, lua: callLua(new LuaFactory()) };
 const out = async (skill, code, given = {}) => { const r = await runCode(call[skill], { skill, runs: [{ given }] }, code); assert.ok(!r.err, `${skill}\n${code}\n${r.err}`); return r.out; };
 const SEEDS = [1, 77, 4242, 99991, 3000000019];
 

@@ -17,6 +17,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@fontsource/jersey-15": "^5.3.1",
+    "@live-codes/java-wasm": "^0.1.0",
     "JSCPP": "^2.0.9",
     "pyodide": "^314.0.8",
     "sql.js": "^1.17.0",

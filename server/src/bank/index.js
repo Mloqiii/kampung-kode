@@ -8,7 +8,7 @@ import { page, pages } from './pages.js';
 import { pattern, patterns } from './patterns.js';
 import { git, linux, terminal } from './terminal.js';
 
-export const skills = ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua', 'ts', 'c', 'regex'];
+export const skills = ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua', 'ts', 'c', 'regex', 'java'];
 const tasks = { sql: queries, git, linux, web: pages, regex: patterns, ...Object.fromEntries(languages.map(l => [l, Object.fromEntries(problems.map(p => [p.id, p]))])) };
 export const idsFor = (section, skill) => section === 1 ? Object.keys(tasks[skill]).map(id => `${skill}.${id}`)
   : Object.entries(section === 0 ? choices : logic).filter(([, q]) => [skill, 'mix'].includes(section === 0 ? q[0] : q.skill)).map(([id]) => id);

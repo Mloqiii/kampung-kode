@@ -176,7 +176,7 @@ const styler = (name, button) => `<form id="styler"><canvas data-art="look" data
   <button class="big">${button}</button></div></form>`;
 function title() {
   playing = false; $('#title').hidden = false; $('#hud').hidden = $('#nav').hidden = $('#sign').hidden = $('#goals').hidden = true;
-  $('#title').innerHTML = `<h1>${svg(full)}</h1><p>Learn ten coding languages with real jobs. Earn ringgit, fight bugs, and build a good life in a small Malaysian town.</p><div class="menu">${state ? `<button class="big" data-continue>Continue as ${esc(state.name)}</button><button data-new>New game</button>` : '<button class="big" data-new>Start playing</button>'}</div>`;
+  $('#title').innerHTML = `<h1>${svg(full)}</h1><p>Learn eleven coding languages with real jobs. Earn ringgit, fight bugs, and build a good life in a small Malaysian town.</p><div class="menu">${state ? `<button class="big" data-continue>Continue as ${esc(state.name)}</button><button data-new>New game</button>` : '<button class="big" data-new>Start playing</button>'}</div>`;
 }
 const slots = { home: 'Home', food: 'Eat', jobs: 'Work', arcade: 'Play', tower: 'Tower', shop: 'Shop', bag: 'Bag', map: 'Map' };
 function begin() {

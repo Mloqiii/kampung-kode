@@ -1,4 +1,4 @@
-// Every job must be solvable by its own sample answer, fail before any work, and accept other correct answers.
+// Java has its own file, java.test.js. Every job must be solvable by its own sample answer, fail before any work, and accept other correct answers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import initSqlJs from 'sql.js';
@@ -32,12 +32,12 @@ const wins = (id, ...cmds) => { const r = play(id, cmds); assert.deepEqual(r.don
 const loses = (id, ...cmds) => assert.ok(play(id, cmds).done.includes(false), `${id} should not pass: ${cmds}`);
 
 test('jobs are complete and spread over skills and tiers', () => {
-  assert.equal(new Set(jobs.map(j => j.id)).size, 134);
-  for (const s of ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua', 'ts', 'c', 'regex']) for (const t of [1, 2, 3, 4, 5]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, t < 5 ? 3 : ['ts', 'c', 'regex'].includes(s) ? 0 : 2);
+  assert.equal(new Set(jobs.map(j => j.id)).size, 146);
+  for (const s of ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua', 'ts', 'c', 'regex', 'java']) for (const t of [1, 2, 3, 4, 5]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, t < 5 ? 3 : ['ts', 'c', 'regex', 'java'].includes(s) ? 0 : 2);
   for (const j of jobs) { assert.equal(j.hints.length, 3, j.id); assert.ok(j.learn && j.example && j.brief && j.client, j.id); }
 });
 
-for (const j of jobs) test(`${j.id} ${j.title}: sample answer passes, doing nothing fails`, async () => {
+for (const j of jobs) if (j.skill !== 'java') test(`${j.id} ${j.title}: sample answer passes, doing nothing fails`, async () => {
   if (j.skill === 'sql') {
     const r = checkSql(SQL, j, sqlSets, j.solution); assert.ok(r.ok, r.why);
     assert.equal(checkSql(SQL, j, sqlSets, 'SELECT 1;').ok, false);

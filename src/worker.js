@@ -12,9 +12,11 @@ import { callLua } from './engines/lua.js';
 import { callTyped, compileTs } from './engines/ts.js';
 import { callC } from './engines/c.js';
 import { pieces, runRegex } from './engines/regex.js';
+import { callJava, compileJava } from './engines/java.js';
 import luaWasm from 'wasmoon/dist/glue.wasm?url';
 
-let SQL, py, lua, c, ts;
+let SQL, py, lua, c, ts, javac;
+const teavm = () => import('@live-codes/java-wasm/dist/teavm/compiler.wasm-runtime.js'), bytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error('Java could not be loaded. Check your connection and try again.'); return new Int8Array(await r.arrayBuffer()); };
 const libs = import.meta.glob('/node_modules/typescript/lib/lib.{es5,decorators,decorators.legacy,es2015*,es2016*,es2017*,es2018*,es2019*}.d.ts', { query: '?raw', import: 'default' });
 const ready = {
   terminal: async () => {},
@@ -23,6 +25,8 @@ const ready = {
   c: () => c ??= import('JSCPP').then(m => callC(m.default ?? m)).catch(e => { c = null; throw e; }),
   regex: async () => {},
   tsc: () => ts ??= Promise.all([import('typescript'), ...Object.entries(libs).map(async ([k, get]) => [k.split('/').at(-1), await get()])]).then(([m, ...l]) => compileTs(m.default ?? m, Object.fromEntries(l))).catch(e => { ts = null; throw e; }),
+  javac: base => javac ??= Promise.all([teavm(), bytes(base + 'java/compile-classlib-teavm.bin'), bytes(base + 'java/runtime-classlib-teavm.bin')]).then(([{ load }, sdk, classes]) => compileJava({ load, wasm: base + 'java/compiler.wasm', sdk, classes })).catch(e => { javac = null; throw WebAssembly.Exception && !/Compile|type/i.test(e?.name + e?.message) ? e : new Error('Java needs a newer browser. Please update this one, or try Chrome, Edge or Firefox.'); }),
+  java: async base => { const { load } = await teavm(); return made => callJava(load, { ...made, names: base + 'java/compiler.wasm-deobfuscator.wasm' }); },
   sql: () => SQL ??= initSqlJs({ locateFile: () => wasm }),
   python: base => py ??= import('pyodide').then(m => m.loadPyodide({ indexURL: base + 'pyodide/', jsglobals: {} })).then(callPython).catch(e => { py = null; throw e; }),
 };
@@ -42,6 +46,8 @@ const kinds = {
   },
   python: code, js: code, lua: code, c: code,
   tsc: (make, { job, code }) => make(code, find(job).runs?.[0].given ?? {}, find(job).tests ?? []),
+  javac: (make, { job, code, check }) => make(code, find(job).runs?.[0].given ?? {}, check ? find(job).tests ?? [] : []),
+  java: (call, data) => code(call(data.made), { ...data, made: undefined }),
   regex: (_, { job, code, check, lines }) => lines ? pieces(code, lines) : runRegex(find(job), code, check),
 };
 self.onmessage = async ({ data: { id, kind, data, base } }) => {

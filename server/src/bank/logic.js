@@ -3,6 +3,7 @@
 import { food, names, towns } from './dice.js';
 const sum = a => a.reduce((x, y) => x + y, 0), first = n => n.split(' ')[0];
 const loop = { // the same small program in every language: [n, step, start] => code
+  java: (n, k, s) => `public class Main {\n  public static void main(String[] args) {\n    int x = ${s};\n    for (int i = 1; i <= ${n}; i++) {\n      if (i % 2 == 0) x += ${k};\n    }\n    System.out.println(x);\n  }\n}`,
   python: (n, k, s) => `x = ${s}\nfor i in range(1, ${n + 1}):\n    if i % 2 == 0:\n        x += ${k}\nprint(x)`,
   js: (n, k, s) => `let x = ${s};\nfor (let i = 1; i <= ${n}; i++) {\n  if (i % 2 === 0) x += ${k};\n}\nconsole.log(x);`,
   ts: (n, k, s) => `let x: number = ${s};\nfor (let i = 1; i <= ${n}; i++) {\n  if (i % 2 === 0) x += ${k};\n}\nconsole.log(x);`,
@@ -10,6 +11,7 @@ const loop = { // the same small program in every language: [n, step, start] => 
   c: (n, k, s) => `#include <stdio.h>\nint main() {\n  int x = ${s};\n  for (int i = 1; i <= ${n}; i++) {\n    if (i % 2 == 0) x = x + ${k};\n  }\n  printf("%d", x);\n  return 0;\n}`,
 };
 const until = {
+  java: (a, b) => `public class Main {\n  public static void main(String[] args) {\n    int x = ${a}, n = 0;\n    while (x > ${b}) {\n      x = x / 2;\n      n++;\n    }\n    System.out.println(n);\n  }\n}`,
   python: (a, b) => `x = ${a}\nn = 0\nwhile x > ${b}:\n    x = x // 2\n    n += 1\nprint(n)`,
   js: (a, b) => `let x = ${a}, n = 0;\nwhile (x > ${b}) {\n  x = Math.floor(x / 2);\n  n++;\n}\nconsole.log(n);`,
   ts: (a, b) => `let x = ${a}, n = 0;\nwhile (x > ${b}) {\n  x = Math.floor(x / 2);\n  n++;\n}\nconsole.log(n);`,
@@ -17,6 +19,7 @@ const until = {
   c: (a, b) => `#include <stdio.h>\nint main() {\n  int x = ${a};\n  int n = 0;\n  while (x > ${b}) {\n    x = x / 2;\n    n++;\n  }\n  printf("%d", n);\n  return 0;\n}`,
 };
 const pick = {
+  java: (l, k) => `public class Main {\n  public static void main(String[] args) {\n    int[] a = {${l.join(', ')}};\n    System.out.println(a[${k}] + a.length);\n  }\n}`,
   python: (l, k) => `a = [${l.join(', ')}]\nprint(a[${k}] + len(a))`, js: (l, k) => `const a = [${l.join(', ')}];\nconsole.log(a[${k}] + a.length);`, ts: (l, k) => `const a: number[] = [${l.join(', ')}];\nconsole.log(a[${k}] + a.length);`,
   lua: (l, k) => `local a = {${l.join(', ')}}\nprint(a[${k}] + #a)`, c: (l, k) => `#include <stdio.h>\nint main() {\n  int a[] = {${l.join(', ')}};\n  printf("%d", a[${k}] + ${l.length});\n  return 0;\n}`,
 };

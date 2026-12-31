@@ -7,12 +7,13 @@ import web from './web.js';
 import lua from './lua.js';
 import ts from './ts.js';
 import c from './c.js';
+import java from './java.js';
 import regex from './regex.js';
 import master from './master.js';
 import { makeMachine } from '../engines/shell.js';
 
-export const skills = { sql: 'SQL', git: 'Git', linux: 'Linux', python: 'Python', js: 'JavaScript', web: 'HTML & CSS', lua: 'Lua', ts: 'TypeScript', c: 'C', regex: 'Regex' };
-export const jobs = Object.entries({ sql, git, linux, python, js, web, lua, ts, c, regex }).flatMap(([skill, list]) => [...list, ...(master[skill] ?? [])].map(j => ({ skill, ...j })));
+export const skills = { sql: 'SQL', git: 'Git', linux: 'Linux', python: 'Python', js: 'JavaScript', web: 'HTML & CSS', lua: 'Lua', ts: 'TypeScript', c: 'C', regex: 'Regex', java: 'Java' };
+export const jobs = Object.entries({ sql, git, linux, python, js, web, lua, ts, c, regex, java }).flatMap(([skill, list]) => [...list, ...(master[skill] ?? [])].map(j => ({ skill, ...j })));
 export const jobById = Object.fromEntries(jobs.map(j => [j.id, j]));
 
 export const newMachine = job => makeMachine(structuredClone(job.machine));

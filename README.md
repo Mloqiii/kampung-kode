@@ -1,6 +1,6 @@
 <p align="center"><img src="public/logo.png" alt="Kampung Kode" width="520"></p>
 
-A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, HTML & CSS, C, Lua and Regex. You move to a small Malaysian town with RM20 and a rented room, do real coding jobs, and spend your pay on food, a house, a car and a cat.
+A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, HTML & CSS, Java, C, Lua and Regex. You move to a small Malaysian town with RM20 and a rented room, do real coding jobs, and spend your pay on food, a house, a car and a cat.
 
 **[Play it in your browser](https://kampungkode.pages.dev/)**
 
@@ -16,7 +16,7 @@ A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, 
 6. Every job also gives you tickets for the arcade, the lake and the Bug tower, and makes your garden grow.
 7. Every new level gives you a talent point. Open your name at the top left to use it.
 
-There are 134 jobs in 10 skills, from a first `ls` to window functions, rebasing, closures and grid layouts. Each job has three hints. Around the jobs there are 132 achievements, a tower with 12 monsters that ask coding questions, 11 friends to make, 8 arcade games, fishing, a garden, a kitchen, hidden treasure, 6 businesses to own, 9 talents, pets, hats, 8 homes, a town board with small goals, and calm music that changes with the day.
+There are 146 jobs in 11 skills, from a first `ls` to window functions, rebasing, closures and grid layouts. Each job has three hints. Around the jobs there are 134 achievements, a tower with 12 monsters that ask coding questions, 11 friends to make, 8 arcade games, fishing, a garden, a kitchen, hidden treasure, 6 businesses to own, 9 talents, pets, hats, 8 homes, a town board with small goals, and calm music that changes with the day.
 
 The game saves by itself in your browser, and you can save to a file from your profile.
 
@@ -26,6 +26,7 @@ The game saves by itself in your browser, and you can save to a file from your p
 - **Python** is real CPython in the browser ([Pyodide](https://pyodide.org)). It downloads only when you open a Python job.
 - **JavaScript** runs natively in a worker that is thrown away after each run. **Lua** is real Lua 5.4 ([wasmoon](https://github.com/ceifa/wasmoon)).
 - **TypeScript** goes through the real TypeScript compiler, so type mistakes are caught as they would be at work. It downloads only when you open a TypeScript job.
+- **Java** is real Java. The official compiler, javac, runs in the browser and [TeaVM](https://teavm.org) turns the program into WebAssembly ([java-wasm](https://github.com/live-codes/java)). It downloads only when you open a Java job, and it needs a browser from about 2024 or later.
 - **C** runs in a small interpreter ([JSCPP](https://github.com/felixhao28/JSCPP)). It covers the basics, but not `struct` or `malloc`. **Regex** uses the browser's own engine.
 - **HTML and CSS** are drawn live in a locked frame with no scripts and no network, and the checks look at the finished page.
 - **Linux and Git** are simulated in `src/engines`, with files, pipes, permissions, commits, merges and remotes.
@@ -70,4 +71,4 @@ The tests solve every job with its sample answer, make sure an empty answer fail
 
 All pixel art, including the logo, is original and drawn by code in `src/draw`. No image packs are used. All music and sound effects are original too, written as notes in `src/sound` and played by the browser. The game uses no sound files. The song in the trailer is original as well. `node scripts/make-logo.mjs` writes the logo files.
 
-Fonts: Jersey 15, Atkinson Hyperlegible and JetBrains Mono (SIL Open Font License). Pyodide is under the Mozilla Public License 2.0 TypeScript under the Apache License 2.0, and sql.js, wasmoon and JSCPP under the MIT License.
+Fonts: Jersey 15, Atkinson Hyperlegible and JetBrains Mono (SIL Open Font License). Pyodide is under the Mozilla Public License 2.0 TypeScript under the Apache License 2.0, and sql.js, wasmoon and JSCPP under the MIT License. java-wasm and TeaVM are under the Apache License 2.0, and the javac inside them under the GNU GPL 2 with the Classpath Exception. Their licence texts and the links to their source code are published with the game in `java/`.

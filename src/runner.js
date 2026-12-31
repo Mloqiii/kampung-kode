@@ -1,15 +1,16 @@
 // Talks to the workers. Anything that takes too long is stopped by closing its worker.
+const fresh = kind => kind === 'js' || kind === 'java'; // player programs could leave a mess behind, so every run gets its own worker
 const LIMIT = 5000, START = 90000; // Python is a big download on a slow line
 const pool = {};
 let next = 0;
 
 export async function ask(kind, data) {
-  if (kind !== 'ts') return send(kind, data);
-  const made = await send('tsc', data); // TypeScript: check the types here, then run the result like any JavaScript
-  return data ? send('js', { ...data, made }) : null;
+  const maker = { ts: 'tsc', java: 'javac' }[kind]; if (!maker) return send(kind, data);
+  const made = await send(maker, data); // TypeScript and Java: check the types here, then run what came out
+  return data ? send(kind === 'ts' ? 'js' : kind, { ...data, made }) : null;
 }
 function send(kind, data) {
-  const id = ++next, p = kind === 'js' ? open(kind) : pool[kind] ??= open(kind); // player JavaScript could leave a mess behind, so every run gets its own worker
+  const id = ++next, p = fresh(kind) ? open(kind) : pool[kind] ??= open(kind);
   return new Promise((ok, fail) => { p.wait.set(id, { ok, fail, timer: setTimeout(() => p.stop('The practice computer took too long to start. Check your connection and try again.'), START) }); p.worker.postMessage({ id, kind, data, base: new URL('./', document.baseURI).href }); });
 }
 function open(kind) {
@@ -20,7 +21,7 @@ function open(kind) {
     if (!w) return;
     if (m.started) { clearTimeout(w.timer); w.timer = setTimeout(() => stop('That ran for more than 5 seconds, so it was stopped. Is there a loop that never ends?'), LIMIT); return; }
     clearTimeout(w.timer); p.wait.delete(m.id);
-    if (kind === 'js') p.worker.terminate();
+    if (fresh(kind)) p.worker.terminate();
     if (m.error !== undefined) w.fail(new Error(m.error)); else w.ok(m.result);
   };
   p.worker.onerror = e => { e.preventDefault(); stop('The practice computer could not start. Check your connection and try again.'); };
