@@ -111,12 +111,13 @@ export const panels = {
       <h3 class="group">${r ? `Next promotion: ${r.name}` : 'You reached the highest rank'}</h3>${r ? `<p class="note">You need ${r.xp} experience and ${r.each} job${r.each > 1 ? 's' : ''} in any ${r.skills ?? 4} skills. You have that in ${skillsAt(s, r.each)}.</p><ul class="bars two">${Object.entries(skills).map(([k, v]) => bar(v, doneCount(s, k), r.each)).join('')}</ul>` : ''}</div>`;
   },
 };
-export function hud(s, stale) {
+export const fullEnergy = s => Math.max(100, homes[s.home].sleep, s.energy);
+export function hud(s, stale, open) {
   const level = levelOf(s.xp), from = levelAt(level), to = levelAt(level + 1), free = points(s);
   return `<button class="who" data-open="me"><span class="face"><canvas data-art="face" data-id="me" aria-hidden="true"></canvas><span class="lv" aria-label="Level ${level}">${level}</span></span><span><b>${esc(s.name)}</b><small>${free ? `<em>${free} talent point${free > 1 ? 's' : ''}!</em>` : ranks[s.rank].name}</small><progress class="xp" value="${s.xp - from}" max="${to - from}" aria-label="Experience: ${s.xp - from} of ${to - from}"></progress></span></button>
   <span class="stat money">${pic('coin')}<span data-money aria-label="Money">${rm(s.money)}</span></span>
-  <span class="stat energy">${pic('bolt')}<progress value="${s.energy}" max="${Math.max(100, homes[s.home].sleep, s.energy)}" aria-label="Energy ${s.energy}"></progress><span>${s.energy}</span></span>
+  <span class="stat energy">${pic('bolt')}<progress value="${s.energy}" max="${fullEnergy(s)}" aria-label="Energy ${s.energy}"></progress><span>${s.energy}</span></span>
   <span class="stat tickets">${pic('ticket')}<span>${s.tickets}<i class="sr"> tickets</i></span></span>
   ${s.combo > 1 ? `<span class="stat hot">${pic('flame')}<span>${s.combo}<i class="sr"> jobs hot streak</i></span></span>` : ''}${s.fed ? `<span class="stat fed">${pic('food')}<span>${s.fed}<i class="sr"> more jobs well fed</i></span></span>` : ''}${s.streak.count ? `<span class="stat streak">${pic('star')}<span>${s.streak.count}<i class="sr"> day streak</i></span></span>` : ''}
-  <span class="stat day">Day ${s.day}<small>${events[eventOf(s)].name}</small></span>${stale ? '<span class="stat warn">Not saving! Use Save to a file</span>' : ''}`;
+  <span class="stat day">Day ${s.day}<small>${events[eventOf(s)].name}</small></span><button class="goals-key" data-goals aria-expanded="${!!open}" aria-controls="goals">Goals ${s.quests.filter(q => q.done).length}/${s.quests.length}</button>${stale ? '<span class="stat warn">Not saving! Use Save to a file</span>' : ''}`;
 }

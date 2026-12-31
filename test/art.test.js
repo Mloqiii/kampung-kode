@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clientLook, clientPet, foods, monsters, outfits, shops, hats, homes, items, friends, things, vehicles } from '../src/game/content.js';
+import { clientLook, clientPet, dishes, foods, monsters, outfits, shops, hats, homes, items, friends, things, vehicles } from '../src/game/content.js';
 import { food, hatArt, thing, thingSize, vehicle } from '../src/draw/sprites.js';
 import { jobs } from '../src/jobs/index.js';
 import { monster } from '../src/draw/monsters.js';
@@ -9,6 +9,7 @@ import { pet, petNames } from '../src/draw/pets.js';
 import { homeDraw, places } from '../src/draw/world.js';
 import { drawLiving, drawRoom } from '../src/draw/room.js';
 import { newGame } from '../src/game/rules.js';
+import { drinks } from '../src/ui/meal.js';
 
 const c = new Proxy({}, { get: (_, k) => k === 'fillRect' ? (...n) => assert.ok(n.every(Number.isFinite), n.join()) : () => {}, set: () => true }); // a canvas that only checks numbers
 test('everything in the game has a picture that draws without errors', () => {
@@ -25,4 +26,7 @@ test('everything in the game has a picture that draws without errors', () => {
 });
 test('friends walk where no door is in the way', () => {
   for (const f of Object.values(friends)) for (const p of places) assert.ok(f.to < p.x - p.half || f.from > p.x + p.half, f.name + ' and ' + p.name);
+});
+test('every drink in the eating scene is something you can really drink', () => {
+  for (const id of drinks) assert.ok(foods[id] || dishes[id], id);
 });

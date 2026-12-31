@@ -15,8 +15,9 @@ import { monster } from './draw/monsters.js';
 import { growing, item, shopArt } from './draw/items.js';
 import { pet, petNames } from './draw/pets.js';
 import { full, svg } from './draw/logo.js';
-import { confetti, esc, head, hud, panels, pic, rm, tracker } from './ui/bits.js';
+import { confetti, esc, fullEnergy, head, hud, panels, pic, rm, tracker } from './ui/bits.js';
 import { Work } from './ui/work.js';
+import { meal } from './ui/meal.js';
 import { Play } from './ui/play.js';
 import { Sound } from './sound/sound.js';
 import { songs } from './sound/songs.js';
@@ -45,9 +46,10 @@ function currentSong() {
 }
 
 /* ---------- changing the game ---------- */
+const front = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body; // an open dialog covers everything outside it
 function toast(html, kind = '') {
   const t = document.createElement('div'); t.className = 'toast ' + kind; t.innerHTML = html;
-  const top = $('dialog[open]:last-of-type') ?? document.body; // a dialog covers everything else, so show it inside
+  const top = front();
   (top === document.body ? $('#toasts') : (top.querySelector(':scope > .toasts') ?? top.appendChild(Object.assign(document.createElement('div'), { className: 'toasts', role: 'status' })))).append(t);
   setTimeout(() => t.remove(), 4500);
 }
@@ -57,10 +59,10 @@ function float(n) { // money that flies up from the counter
   const f = document.createElement('div'); f.className = 'float ' + (n > 0 ? 'up' : 'down'); f.textContent = (n > 0 ? '+' : '−') + rm(Math.abs(n)); f.style.left = at.left + 'px'; f.style.top = at.bottom + 'px'; document.body.append(f); setTimeout(() => f.remove(), 1300);
 }
 function levelUp(n) {
-  const top = $('dialog[open]:last-of-type') ?? document.body, d = document.createElement('div'); d.className = 'level-up'; d.setAttribute('role', 'status'); d.innerHTML = `<b>Level ${n}!</b><span>You got a talent point and a full rest.</span>`; top.append(d); confetti(d); setTimeout(() => d.remove(), 2800);
+  const top = front(), d = document.createElement('div'); d.className = 'level-up'; d.setAttribute('role', 'status'); d.innerHTML = `<b>Level ${n}!</b><span>You got a talent point and a full rest.</span>`; top.append(d); confetti(d); setTimeout(() => d.remove(), 2800);
 }
 function dispatch(action) {
-  let r; const had = state.money;
+  let r; const had = state.money, energy = state.energy;
   try { r = act(state, action); } catch (e) { if (!(e instanceof RuleError)) throw e; beep('no'); toast(esc(e.message), 'bad'); return null; }
   put(r.state); float(state.money - had);
   const badges = r.news.filter(n => n.type === 'badge'), many = badges.length > 2;
@@ -68,7 +70,10 @@ function dispatch(action) {
   for (const n of r.news) {
     if (n.type === 'badge' && !many) { if (!r.news.some(x => x.type === 'paid')) beep('badge'); toast(`<b>Achievement: ${n.name}</b> ${n.text}. +${rm(n.gift)}`, 'badge'); }
     if (n.type === 'bought') { beep('buy'); toast(`<b>${n.name}</b> is yours now.`, 'good'); }
-    if (n.type === 'ate') { beep('eat'); toast(`Sedap! You had <b>${n.name}</b>.`, 'good'); }
+    if (n.type === 'ate') {
+      toast(`Sedap! You had <b>${n.name}</b>.${state.energy > energy ? ` +${state.energy - energy} energy.` : ''}`, 'good');
+      if (calm.matches) beep('eat'); else meal(front(), { id: action.id, name: n.name, look: lookOf(state), from: energy, to: state.energy, max: fullEnergy(state), sound: beep });
+    }
     if (n.type === 'quest') { beep('quest'); toast(`<b>Town board: ${n.text}.</b> +${rm(n.gift)} and 1 ticket`, 'badge'); }
     if (n.type === 'heart') { beep('heart'); toast(`<b>${'♥'.repeat(n.hearts)} You and ${friends[n.id].name} are closer.</b> +${rm(n.gift)}${n.hat ? ` and a present: ${n.hat}!` : ''}`, 'badge'); }
     if (n.type === 'gave') { beep('heart'); toast(n.loved ? `<b>${friends[n.id].name} loves it!</b>` : `${friends[n.id].name} says thank you.`, 'good'); }
@@ -139,13 +144,15 @@ function paint(root) {
     if (art === 'look') preview(c, 16, 22, k => person(k, readLook(), 8, 21));
   }
 }
+let showGoals = false; // phones only: a wide screen always has room for the goals
+function placeGoals() { $('#goals').classList.toggle('open', showGoals); $('#goals').style.setProperty('--below', `${Math.round($('#hud').getBoundingClientRect().bottom + 10)}px`); }
 function render() {
   if (!playing) return;
-  $('#hud').innerHTML = hud(state, stale); paint($('#hud')); $('#goals').innerHTML = tracker(state);
+  $('#hud').innerHTML = hud(state, stale, showGoals); paint($('#hud')); $('#goals').innerHTML = tracker(state); placeGoals();
   const [name, arg] = (page ?? '').split(':');
   if (panels[name]) {
     const at = panel.scrollTop, f = document.activeElement?.closest?.('#panel') && document.activeElement.dataset;
-    panel.innerHTML = panels[name](state, tab, volume, arg); paint(panel); panel.scrollTop = at;
+    const keep = panel.querySelectorAll(':scope > :is(.toasts, .meal, .level-up)'); panel.innerHTML = panels[name](state, tab, volume, arg); panel.append(...keep); paint(panel); panel.scrollTop = at;
     if (f) ([...panel.querySelectorAll('button')].find(b => (f.act && b.dataset.act === f.act && !b.disabled) || (f.tab && b.dataset.tab === f.tab) || (f.open && b.dataset.open === f.open)) ?? panel.querySelector('.x'))?.focus();
   }
 }
@@ -194,6 +201,7 @@ document.addEventListener('click', e => {
   else if (d.fish && b.closest('#panel')) play.fish();
   else if ('pat' in d) { const mine = petNames.filter(x => state.things.includes(x)), id = mine[Math.floor(Math.random() * mine.length)]; if (dispatch({ type: 'pat' })) { beep({ itik: 'duckling', gajah: 'bass', kancil: 'hen' }[id] ?? id); toast(`<b>${things[id].name}</b> ${{ cat: 'purrs like a tiny motorbike.', chicken: 'allows it. Once.', rabbit: 'does a happy jump.', turtle: 'smiles. Slowly.', bird: 'says “git push!”', goat: 'tries to eat your sleeve.', itik: 'falls asleep in your hand.', kancil: 'pretends not to like it.', gajah: 'gives you a hug with its trunk.' }[id]}`, 'good'); } }
   else if (d.tab) { tab = d.tab; render(); }
+  else if ('goals' in d) { showGoals = !showGoals; render(); $('#hud [data-goals]').focus(); }
   else if ('new' in d) creator(true);
   else if ('continue' in d) begin();
   else if ('first' in d) { page = 'jobs'; tab = 'all'; world.x = 485; startJob('lin-1'); render(); }
@@ -208,7 +216,7 @@ document.addEventListener('change', async e => {
 const keepVolume = () => { sound.level(volume); try { store.setItem(KEY + '-volume', JSON.stringify(volume)); } catch { /* the choice lasts until the page closes */ } };
 document.addEventListener('input', e => { const k = e.target.dataset?.volume; if (k) { volume[k] = +e.target.value; keepVolume(); if (k === 'fx') beep('coin'); } if (e.target.id === 'code') work.keep(); });
 document.addEventListener('submit', e => { if (e.target.id === 'prompt') { e.preventDefault(); const l = $('#line'); if (work.busy) return; const v = l.value; l.value = ''; work.type(v); } });
-panel.addEventListener('close', () => { if (panel.open) return; page = null; if (playing) street.focus(); });
+panel.addEventListener('close', () => { if (panel.open) return; $('#toasts').append(...panel.querySelectorAll('.toast')); page = null; if (playing) street.focus(); });
 addEventListener('storage', e => { if (e.key === KEY && e.newValue && playing) { try { state = clean(JSON.parse(e.newValue)); render(); } catch { /* keep playing with what we have */ } } }); // another tab saved
 document.addEventListener('visibilitychange', () => { keys.clear(); sound.hide(document.hidden); if (!document.hidden && playing) dispatch({ type: 'visit', date: localDate() }); });
 addEventListener('blur', () => keys.clear());
@@ -241,5 +249,5 @@ function frame(ms) {
   if (playing) { const p = near(), sign = $('#sign'), text = !p ? '' : p.id === 'dig' ? 'Something shines here: press Enter or tap to dig' : p.person ? `${p.person.name}: “${p.person.lines[0]}” Press Enter or tap to talk` : `${p.name}: press Enter or tap to go in`; if (sign.textContent !== text) sign.textContent = text; sign.hidden = !text || panel.open; }
   for (const [q, draw] of [['#room', drawRoom], ['#living', drawLiving]]) { const room = $(q); if (room) { if (room.width !== ROOM[0]) [room.width, room.height] = ROOM; draw(room.getContext('2d'), s, phaseOf(s), calm.matches ? 0 : t); } }
 }
-new ResizeObserver(() => world.resize()).observe(street);
+new ResizeObserver(() => { world.resize(); placeGoals(); }).observe(street);
 world.resize(); title(); requestAnimationFrame(frame);
