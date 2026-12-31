@@ -6,6 +6,7 @@ import './style.css';
 import { act, digSpot, energyCost, eventOf, isDaily, isOpen, lookOf, newGame, RuleError } from './game/rules.js';
 import { clientLook, clientPet, crops, events, friends, monsters, things, vehicles } from './game/content.js';
 import { clean, KEY, load, save } from './game/save.js';
+import { arrive } from './game/arrive.js';
 import { jobById, jobs } from './jobs/index.js';
 import { homeDraw, places, phaseOf, preview, WIDTH, World } from './draw/world.js';
 import { drawLiving, drawRoom, ROOM } from './draw/room.js';
@@ -26,6 +27,7 @@ import { songs } from './sound/songs.js';
 
 const $ = q => document.querySelector(q), panel = $('#panel'), street = $('#street'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = (() => { try { localStorage.getItem('x'); return localStorage; } catch { return { getItem: () => null, setItem() { throw new Error('blocked'); } }; } })();
+arrive(store);
 const world = new World(street), keys = new Set();
 let state = load(store), stale = false, playing = false, page = null, tab = 'all', goal = null;
 const volume = { music: 4, fx: 6, song: '', calm: true };

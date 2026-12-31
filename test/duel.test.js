@@ -25,6 +25,7 @@ import { testOf, webGoals, wrap } from '../src/engines/web.js';
 import { makeMachine, run } from '../src/engines/shell.js';
 import { act, newGame } from '../src/game/rules.js';
 import { load } from '../src/game/save.js';
+import { unpack } from '../src/game/arrive.js';
 import { mayPaste, remember } from '../src/ui/nopaste.js';
 
 const SQL = await initSqlJs(), lib = new URL('../node_modules/typescript/lib/', import.meta.url);
@@ -102,3 +103,8 @@ test('prizes: paid once, only real items, kept in the save', () => {
   assert.deepEqual(load({ getItem: () => JSON.stringify(a) }).prizes, [7]);
 });
 test('pasting: my own text yes, text from outside no', () => { assert.equal(mayPaste('print(1)'), false); remember('for x in a:\n  y'); assert.equal(mayPaste('for x in a:\r\n  y\r\n'), true); assert.equal(mayPaste('something else'), false); assert.equal(mayPaste(''), false); remember(''); assert.equal(mayPaste('for x in a:\n  y'), true); });
+test('moving from the old address: a real game comes along, anything else does not', () => {
+  const s = { ...newGame({ name: 'Mei' }), money: 777 }, got = unpack({ save: JSON.stringify(s), duel: '{"nick":"Mei","secret":"AB","x":1}', volume: 'broken' }), k = 'kampung-kode-save';
+  assert.equal(JSON.parse(got[k]).money, 777); assert.deepEqual(JSON.parse(got[k + '-duel']), { nick: 'Mei', secret: 'AB' }); assert.equal(got[k + '-volume'], undefined);
+  for (const bad of [null, {}, { save: 'x' }, { save: 'null' }, { save: '5' }]) assert.equal(unpack(bad), null);
+});

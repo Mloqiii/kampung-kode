@@ -2,9 +2,9 @@
 
 A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, HTML & CSS, C, Lua and Regex. You move to a small Malaysian town with RM20 and a rented room, do real coding jobs, and spend your pay on food, a house, a car and a cat.
 
-**[Play it in your browser](https://mloqiii.github.io/kampung-kode/)**
+**[Play it in your browser](https://kampungkode.pages.dev/)**
 
-[![Watch the 46 second trailer](public/trailer.jpg)](https://mloqiii.github.io/kampung-kode/trailer.mp4)
+[![Watch the 46 second trailer](public/trailer.jpg)](https://kampungkode.pages.dev/trailer.mp4)
 
 ## How to play
 
@@ -61,6 +61,8 @@ cd server
 npm install
 npm run dev
 ```
+
+The game is hosted on Cloudflare Pages, and `npm run deploy` puts a new version online. The page in `old-address` stays on GitHub Pages and helps players take their saved game to the new address.
 
 The tests solve every job with its sample answer, make sure an empty answer fails, and check pay, prices and saving. They also play duels and solve every kind of duel question.
 
