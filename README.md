@@ -32,7 +32,7 @@ The game saves by itself in your browser, and you can save to a file from your p
 - **Linux and Git** are simulated in `src/engines`, with files, pipes, permissions, commits, merges and remotes.
 - Your code runs in a separate worker that is stopped after 5 seconds. It cannot freeze the page or reach your save.
 - **Rules are separate from drawing.** `src/game/rules.js` takes a state and an action and returns a new state, with no screen, clock or storage.
-- **Duels** in the colosseum are live between two players. A small server on Cloudflare Workers, with one Durable Object for each room, picks the questions, keeps the time and counts the points. Code runs in the player's own browser on data from the server, and the server checks what came out. Players need only a nickname and a secret code; the server stores a hash of the code.
+- **Duels** in the colosseum are live between two or three players, and friends can watch: they see the points and can cheer, but the server sends them no questions until the duel is over. A small server on Cloudflare Workers, with one Durable Object for each room, picks the questions, keeps the time and counts the points. Code runs in the player's own browser on data from the server, and the server checks what came out. Players need only a nickname and a secret code; the server stores a hash of the code.
 - **Friends in one town** use the same server. Up to 8 players share a street with a town code, and only starts, turns and stops are sent: every game works out the steps in between. Friends can only send ready-made calls such as “Follow me!”, and nothing in your save can be changed by them.
 
 | Folder | What is inside |

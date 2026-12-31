@@ -4,6 +4,7 @@ import { hats, outfits, vehicles } from './content.js';
 
 export const WIDTH = 2250, EDGE = 12, SPEED = 78, MOST = 8;
 export const calls = ['Hi!', 'Follow me!', 'Let’s duel!', 'Good job!', 'Haha!', 'Bye!']; // ready-made, so nobody can write something rude
+export const cheers = ['Good job!', 'You can do it!', 'So close!', 'Wow!']; // from friends who watch a duel
 
 const num = (v, max) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0, own = (all, v, d) => typeof v === 'string' && Object.hasOwn(all, v) ? v : d;
 export const inside = x => Math.max(EDGE, Math.min(WIDTH - EDGE, x));

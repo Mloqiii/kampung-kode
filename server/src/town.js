@@ -19,6 +19,7 @@ export class Town extends DurableObject {
       CREATE TABLE IF NOT EXISTS prizes (id INTEGER PRIMARY KEY AUTOINCREMENT, player INTEGER NOT NULL, day TEXT NOT NULL, won INTEGER NOT NULL, money INTEGER NOT NULL, xp INTEGER NOT NULL, item TEXT, taken INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS seen (player INTEGER NOT NULL, question TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player, question)) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS duels_day ON duels (day, winner); CREATE INDEX IF NOT EXISTS prizes_player ON prizes (player, taken);`);
+    if (!this.rows("SELECT 1 FROM pragma_table_info('duels') WHERE name = 'c'").length) this.sql.exec('ALTER TABLE duels ADD COLUMN c INTEGER'); // the third player came later
   }
   rows(q, ...v) { return this.sql.exec(q, ...v).toArray(); }
 
@@ -34,7 +35,7 @@ export class Town extends DurableObject {
   async who(nick, secret) { const h = await hash(plain(secret)); return this.rows('SELECT id, nick FROM players WHERE nick = ? AND hash = ?', String(nick ?? ''), h)[0] ?? null; }
   async me(nick, secret) {
     const p = await this.who(nick, secret); if (!p) return null; const today = day(Date.now());
-    return { nick: p.nick, wins: this.wins(p.id), duels: this.rows('SELECT COUNT(*) AS n FROM duels WHERE a = ? OR b = ?', p.id, p.id)[0].n, paidLeft: Math.max(0, PAID - this.paid(p.id, today)), prizes: this.rows('SELECT id, won, money, xp, item FROM prizes WHERE player = ? AND taken = 0 ORDER BY id LIMIT 50', p.id) };
+    return { nick: p.nick, wins: this.wins(p.id), duels: this.rows('SELECT COUNT(*) AS n FROM duels WHERE ? IN (a, b, c)', p.id)[0].n, paidLeft: Math.max(0, PAID - this.paid(p.id, today)), prizes: this.rows('SELECT id, won, money, xp, item FROM prizes WHERE player = ? AND taken = 0 ORDER BY id LIMIT 50', p.id) };
   }
   async take(nick, secret, ids) { const p = await this.who(nick, secret); if (!p) return null; for (const id of (Array.isArray(ids) ? ids : []).slice(0, 50)) if (Number.isInteger(id)) this.sql.exec('UPDATE prizes SET taken = 1 WHERE id = ? AND player = ?', id, p.id); return {}; }
   wins(id) { return this.rows('SELECT COUNT(*) AS n FROM duels WHERE winner = ? AND counts = 1', id)[0].n; }
@@ -44,22 +45,22 @@ export class Town extends DurableObject {
     return { week: top(monday(Date.now())), all: top('') };
   }
 
-  // The questions that these two have seen least and longest ago come first.
+  // The questions that these players have seen least and longest ago come first.
   choose(players, pools, counts) {
     const now = Date.now(), at = new Map(); for (const p of players) for (const x of this.rows('SELECT question, at FROM seen WHERE player = ?', p)) { const v = at.get(x.question) ?? [0, 0]; at.set(x.question, [v[0] + 1, Math.max(v[1], x.at)]); }
     const none = [0, 0], picked = pools.map((pool, k) => pool.map(id => [id, at.get(id) ?? none, Math.random()]).sort((a, b) => a[1][1] - b[1][1] || a[1][0] - b[1][0] || a[2] - b[2]).slice(0, counts[k]).map(x => x[0]));
     for (const p of players) for (const id of picked.flat()) this.sql.exec('INSERT INTO seen VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET at = excluded.at', p, id, now);
     return picked;
   }
-  // `key` names one duel, so a repeated call never pays twice. Who leaves gets nothing.
-  record(key, [a, b], winner, skill, left) {
+  // `key` names one duel, so a repeated call never pays twice. `left` has the players who left; they get nothing.
+  record(key, ids, winner, skill, left) {
     const old = this.rows('SELECT 1 FROM duels WHERE key = ?', key).length; if (old) return;
-    const today = day(Date.now()), loser = winner === a ? b : a;
-    const counts = winner !== null && !this.rows('SELECT 1 FROM duels WHERE winner = ? AND (a = ? OR b = ?) AND day = ? AND counts = 1', winner, loser, loser, today).length;
+    const today = day(Date.now()), [a, b, c = null] = ids;
+    const counts = winner !== null && ids.some(id => id !== winner && !this.rows('SELECT 1 FROM duels WHERE winner = ? AND ? IN (a, b, c) AND day = ? AND counts = 1', winner, id, today).length); // somebody they did not beat yet today
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('INSERT INTO duels VALUES (?, ?, ?, ?, ?, ?, ?)', key, a, b, winner, skill, today, counts ? 1 : 0);
-      for (const id of [a, b]) {
-        const won = winner === id, [money, xp] = this.paid(id, today) < PAID && !(left && !won) ? PRIZES[winner === null ? 'draw' : won ? 'won' : 'lost'] : [0, 0];
+      this.sql.exec('INSERT INTO duels (key, a, b, c, winner, skill, day, counts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', key, a, b, c, winner, skill, today, counts ? 1 : 0);
+      for (const id of ids) {
+        const won = winner === id, [money, xp] = this.paid(id, today) < PAID && !left.includes(id) ? PRIZES[winner === null ? 'draw' : won ? 'won' : 'lost'] : [0, 0];
         const item = won ? ITEMS.find(([n, x]) => this.wins(id) >= n && !this.rows('SELECT 1 FROM prizes WHERE player = ? AND item = ?', id, x).length)?.[1] ?? null : null;
         if (money || item) this.sql.exec('INSERT INTO prizes (player, day, won, money, xp, item) VALUES (?, ?, ?, ?, ?, ?)', id, today, won ? 1 : 0, money, xp, item);
       }

@@ -104,7 +104,7 @@ const work = new Work($('#work'), {
   closed: back,
 });
 const play = new Play($('#play'), { get state() { return state; }, do: dispatch, sound: beep, paint, closed: back });
-const duel = new Duel($('#duel'), { get state() { return state; }, store, do: dispatch, sound: beep, paint, closed: () => street.focus(), made: code => together.invite(code) });
+const duel = new Duel($('#duel'), { get state() { return state; }, store, do: dispatch, sound: beep, paint, closed: () => street.focus(), made: (code, on) => together.invite(code, on) });
 const together = new Together($('#visit'), $('#friends'), $('#names'), { get state() { return state; }, world, store, sound: beep, toast, closed: () => street.focus(), me: () => duel.me, signUp: then => duel.open(then), duel: code => { show('duel'); duel.enter(code); } });
 let warned = 0;
 noPaste(document, () => { if (Date.now() - warned < 3000) return; warned = Date.now(); beep('no'); toast('<b>Type it yourself.</b> Text from outside the game cannot be pasted here.', 'bad'); });

@@ -12,7 +12,7 @@ import { build, idsFor, skills } from '../server/src/bank/index.js';
 import { choices } from '../server/src/bank/choices.js';
 import { logic, logical } from '../server/src/bank/logic.js';
 import { dice } from '../server/src/bank/dice.js';
-import { answer, canStart, giveUp, gone, GRACE, join, leave, newDuel, playerOf, READ, SECTIONS, start, tick, view, wakeAt } from '../server/src/duel.js';
+import { answer, canStart, giveUp, gone, GRACE, hasPlace, join, leave, newDuel, playerOf, READ, SECTIONS, start, tick, view, wakeAt } from '../server/src/duel.js';
 import { runCode } from '../src/engines/check.js';
 import { callPython } from '../src/engines/python.js';
 import { callJs } from '../src/engines/js.js';
@@ -66,8 +66,8 @@ test('multiple choice: four different answers, one is right, no question twice',
   for (const s of skills) assert.ok(idsFor(0, s).length >= 20 && idsFor(2, s).length >= 15, s); // more than three duels without the same question
 });
 
-const T = 1e6, pair = () => { const s = newDuel('ABCDE'); for (const id of [1, 2]) assert.equal(join(s, { id, name: 'P' + id, look: {}, known: ['sql', id === 1 ? 'c' : 'lua'] }), null); return s; };
-const begin = () => { const s = pair(); let n = 1; for (const p of s.players) p.ready = true; assert.ok(canStart(s)); start(s, 'sql', SECTIONS.map((x, k) => idsFor(k, 'sql').slice(0, x.count)), () => n++, T); tick(s, T + READ); assert.equal(s.phase, 'play'); return s; };
+const T = 1e6, pair = (ids = [1, 2]) => { const s = newDuel('ABCDE'); for (const id of ids) assert.equal(join(s, { id, name: 'P' + id, look: {}, known: ['sql', id === 1 ? 'c' : 'lua'] }), null); return s; };
+const begin = ids => { const s = pair(ids); let n = 1; for (const p of s.players) p.ready = true; assert.ok(canStart(s)); start(s, 'sql', SECTIONS.map((x, k) => idsFor(k, 'sql').slice(0, x.count)), () => n++, T); tick(s, T + READ); assert.equal(s.phase, 'play'); return s; };
 const right = (s, id, n) => { const q = playerOf(s, id).qs[s.section][n]; return build(s.section, q.id, q.seed).right; };
 const all = (s, id, now, good) => { const k = s.section; for (let n = 0; n < SECTIONS[k].count; n++) answer(s, id, k, n, n < good ? right(s, id, n) : 'wrong', now); };
 
@@ -90,11 +90,30 @@ test('lost connections: half a minute to come back', () => {
   let s = begin(); gone(s, 2, T + 6000); assert.equal(wakeAt(s), T + 6000 + GRACE); assert.equal(join(s, { id: 2, name: 'P2', look: {}, known: [] }), null); tick(s, T + 6000 + GRACE); assert.equal(s.phase, 'play');
   gone(s, 2, T + 8000); tick(s, T + 8000 + GRACE); assert.deepEqual([s.result.winner, s.result.why], [1, 'left']);
   s = begin(); gone(s, 1, T + 6000); gone(s, 2, T + 9000); tick(s, T + 6000 + GRACE); assert.equal(s.phase, 'play', 'the other one may still come back'); tick(s, wakeAt(s)); assert.deepEqual([s.result.winner, s.result.why], [null, 'empty']);
-  s = begin(); leave(s, 1); assert.deepEqual([s.phase, s.result.winner], ['over', 2]); assert.match(join(begin(), { id: 3, known: [] }), /full/);
+  s = begin(); leave(s, 1, T); assert.deepEqual([s.phase, s.result.winner, s.result.why], ['over', 2, 'left']); assert.match(join(begin(), { id: 3, known: [] }), /started/);
 });
 test('a room: ready, nothing in common, and somebody new', () => {
-  const s = pair(); for (const p of s.players) p.ready = true; s.players[1].known = ['lua']; assert.equal(canStart(s), false); leave(s, 2); assert.equal(s.players.length, 1); assert.equal(join(s, { id: 3, name: 'P3', known: ['sql'] }), null);
+  const s = pair(); for (const p of s.players) p.ready = true; s.players[1].known = ['lua']; assert.equal(canStart(s), false); leave(s, 2, T); assert.equal(s.players.length, 1); assert.equal(join(s, { id: 3, name: 'P3', known: ['sql'] }), null);
   gone(s, 3, T); assert.equal(join(s, { id: 4, name: 'P4', known: ['sql'] }), null); assert.deepEqual(s.players.map(p => p.id), [1, 4]);
+});
+test('three players: everybody must be ready, and the best of three wins', () => {
+  const three = pair([1, 2, 3]); assert.match(join(three, { id: 4, known: ['sql'] }), /full/); assert.equal(hasPlace(three), false); for (const p of three.players.slice(1)) p.ready = true; assert.equal(canStart(three), false); three.players[0].ready = true; assert.equal(canStart(three), true);
+  const s = begin([1, 2, 3]); all(s, 1, s.began + 1000, 2); all(s, 2, s.began + 2000, 4); assert.equal(s.phase, 'play', 'the third is still working'); all(s, 3, s.began + 3000, 4); assert.equal(s.section, 1);
+  tick(s, s.until); for (const id of [1, 2, 3]) giveUp(s, id, s.began + 5); tick(s, s.until); for (const id of [1, 2, 3]) all(s, id, s.began + 1000, 0);
+  assert.deepEqual([s.phase, s.result.winner, s.result.why], ['over', 2, 'time']); assert.deepEqual(s.result.table.map(p => p.id), [2, 3, 1]);
+  leave(s, 1, 0); assert.equal(s.players.length, 3, 'the result stays'); assert.equal(join(s, { id: 4, name: 'P4', known: ['sql'] }), null); assert.equal(s.phase, 'over'); assert.deepEqual(s.players.map(p => p.id), [2, 3, 4]);
+  assert.equal(view(s, 4, 0).result.won, false); assert.ok(view(s, 4, 0).review.flat().every(q => q.a === undefined && q.ok === undefined)); for (const p of s.players) p.ready = true; assert.ok(canStart(s));
+});
+test('three players: one leaves and the others play on', () => {
+  let s = begin([1, 2, 3]); all(s, 1, s.began + 1000, 5); all(s, 2, s.began + 1000, 1); leave(s, 3, s.began + 2000); assert.deepEqual([s.phase, s.section], ['intro', 1], 'nobody waits for who left'); assert.match(join(s, { id: 3, known: ['sql'] }), /started/);
+  tick(s, s.until); assert.equal(playerOf(s, 3).ended, true); leave(s, 1, s.began); assert.deepEqual([s.result.winner, s.result.why], [2, 'left']); assert.equal(s.result.table[0].id, 2, 'who stayed is first, also with fewer points');
+  s = begin([1, 2, 3]); const t = s.began; gone(s, 1, t); gone(s, 2, t + 5000); assert.equal(wakeAt(s), t + GRACE); tick(s, t + GRACE); assert.deepEqual([s.phase, playerOf(s, 1).out], ['play', true]); join(s, { id: 2, name: 'P2' }); tick(s, t + 5000 + GRACE); assert.equal(s.phase, 'play');
+  gone(s, 2, t + 40000); gone(s, 3, t + 41000); tick(s, t + 40000 + GRACE); assert.equal(s.phase, 'play'); tick(s, wakeAt(s)); assert.equal(s.result.why, 'empty');
+});
+test('who watches sees points and no questions until the end', () => {
+  const s = begin([1, 2, 3]); all(s, 1, s.began + 1000, 5); const v = view(s, null, s.began); assert.equal(v.watching, true); assert.equal(v.me, null); assert.deepEqual(v.foes.map(p => [p.score, p.done]), [[50, 5], [0, 0], [0, 0]]);
+  const text = JSON.stringify(v); assert.ok(!('items' in v) && !('review' in v)); for (const p of s.players) for (const q of p.qs.flat()) assert.ok(!text.includes(q.id) , q.id); assert.ok(!/"(seed|a|q|qs|id)":/.test(text));
+  leave(s, 2, 0); leave(s, 3, 0); const end = view(s, null, 0); assert.equal(end.result.won, false); assert.equal(end.review[0].length, 5); assert.ok(end.review.flat().every(q => q.a === undefined && q.right !== undefined));
 });
 test('prizes: paid once, only real items, kept in the save', () => {
   const s = newGame({ name: 'A' }), prize = { id: 7, money: 150, xp: 60, item: 'gladiator' }, { state: a, news } = act(s, { type: 'duelPrize', prize }), gifts = news.reduce((t, x) => t + (x.gift ?? 0), 0);
