@@ -21,6 +21,8 @@ import { Work } from './ui/work.js';
 import { meal } from './ui/meal.js';
 import { Play } from './ui/play.js';
 import { Duel } from './ui/duel.js';
+import { Together } from './ui/together.js';
+import { SPEED } from './game/together.js';
 import { noPaste } from './ui/nopaste.js';
 import { Sound } from './sound/sound.js';
 import { songs } from './sound/songs.js';
@@ -102,7 +104,8 @@ const work = new Work($('#work'), {
   closed: back,
 });
 const play = new Play($('#play'), { get state() { return state; }, do: dispatch, sound: beep, paint, closed: back });
-const duel = new Duel($('#duel'), { get state() { return state; }, store, do: dispatch, sound: beep, paint, closed: () => street.focus() });
+const duel = new Duel($('#duel'), { get state() { return state; }, store, do: dispatch, sound: beep, paint, closed: () => street.focus(), made: code => together.invite(code) });
+const together = new Together($('#visit'), $('#friends'), $('#names'), { get state() { return state; }, world, store, sound: beep, toast, closed: () => street.focus(), me: () => duel.me, signUp: then => duel.open(then), duel: code => { show('duel'); duel.enter(code); } });
 let warned = 0;
 noPaste(document, () => { if (Date.now() - warned < 3000) return; warned = Date.now(); beep('no'); toast('<b>Type it yourself.</b> Text from outside the game cannot be pasted here.', 'bad'); });
 function startJob(id) {
@@ -155,7 +158,7 @@ function paint(root) {
   }
 }
 let showGoals = false; // phones only: a wide screen always has room for the goals
-function placeGoals() { $('#goals').classList.toggle('open', showGoals); $('#goals').style.setProperty('--below', `${Math.round($('#hud').getBoundingClientRect().bottom + 10)}px`); }
+function placeGoals() { $('#goals').classList.toggle('open', showGoals); document.body.style.setProperty('--below', `${Math.round($('#hud').getBoundingClientRect().bottom + 10)}px`); }
 function render() {
   if (!playing) return;
   $('#hud').innerHTML = hud(state, stale, showGoals); paint($('#hud')); $('#goals').innerHTML = tracker(state); placeGoals();
@@ -180,7 +183,7 @@ function title() {
 }
 const slots = { home: 'Home', food: 'Eat', jobs: 'Work', arcade: 'Play', tower: 'Tower', shop: 'Shop', bag: 'Bag', map: 'Map' };
 function begin() {
-  playing = true; page = null; $('#title').hidden = true; $('#hud').hidden = $('#nav').hidden = $('#goals').hidden = false;
+  playing = true; page = null; $('#title').hidden = true; $('#hud').hidden = $('#nav').hidden = $('#goals').hidden = $('#friends').hidden = $('#names').hidden = false;
   $('#nav').innerHTML = Object.entries(slots).map(([id, name], i) => `<button data-open="${id}" aria-keyshortcuts="${i + 1}">${pic(id)}<span>${name}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join(''); paint($('#nav'));
   world.x = 160; dispatch({ type: 'visit', date: localDate() }); street.focus();
 }
@@ -229,7 +232,7 @@ document.addEventListener('input', e => { const k = e.target.dataset?.volume; if
 document.addEventListener('submit', e => { if (e.target.id === 'prompt') { e.preventDefault(); const l = e.target.querySelector('#line'), w = desk(e); if (w.busy) return; const v = l.value; l.value = ''; w.type(v); } });
 panel.addEventListener('close', () => { if (panel.open) return; $('#toasts').append(...panel.querySelectorAll('.toast')); page = null; if (playing) street.focus(); });
 addEventListener('storage', e => { if (e.key === KEY && e.newValue && playing) { try { state = clean(JSON.parse(e.newValue)); render(); } catch { /* keep playing with what we have */ } } }); // another tab saved
-document.addEventListener('visibilitychange', () => { keys.clear(); sound.hide(document.hidden); if (!document.hidden && playing) dispatch({ type: 'visit', date: localDate() }); });
+document.addEventListener('visibilitychange', () => { keys.clear(); if (document.hidden) together.tell(true); sound.hide(document.hidden); if (!document.hidden && playing) dispatch({ type: 'visit', date: localDate() }); });
 addEventListener('blur', () => keys.clear());
 const dirs = { ArrowLeft: -1, a: -1, A: -1, ArrowRight: 1, d: 1, D: 1 };
 addEventListener('keydown', e => {
@@ -249,14 +252,14 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const t = ms / 1000, dt = Math.min(0.05, t - last); last = t;
   sound.song(currentSong()); sound.rain(playing && eventOf(state) === 'rain' && !$('#work').open);
-  if ($('#work').open || $('#play').open || $('#duel').open) return; // nothing to see behind the desk
+  if ($('#work').open || $('#play').open || $('#duel').open) return together.tell(true); // nothing to see behind the desk
   const s = playing ? state : demo;
-  if (playing && !panel.open) {
-    let dir = (keys.has(1) ? 1 : 0) - (keys.has(-1) ? 1 : 0); const step = 78 * vehicles[s.vehicle].speed * dt;
+  if (playing && !panel.open && !$('#visit').open) {
+    let dir = (keys.has(1) ? 1 : 0) - (keys.has(-1) ? 1 : 0); const step = SPEED * vehicles[s.vehicle].speed * dt;
     if (goal && !dir) { const d = goal.x - world.x; if (Math.abs(d) <= step) { world.x = goal.x; const { open } = goal; goal = null; if (open) enter(open); } else dir = Math.sign(d); }
     world.moving = !!dir; if (dir) { if ((walked += dt) > 0.27) { walked = 0; if (s.vehicle === 'walk') beep('step'); } world.face = dir < 0; world.x = Math.max(12, Math.min(WIDTH - 12, world.x + dir * step)); }
   } else { world.moving = false; if (!playing) world.x = calm.matches ? 300 : 870 + Math.sin(t * 0.04 - 2.2) * 640; }
-  world.draw(s, t, eventOf(s), calm.matches);
+  if (playing) together.tell(); const others = playing ? together.others(dt) : []; world.draw(s, t, eventOf(s), calm.matches, others); together.label(others);
   if (playing) { const p = near(), sign = $('#sign'), text = !p ? '' : p.id === 'dig' ? 'Something shines here: press Enter or tap to dig' : p.person ? `${p.person.name}: “${p.person.lines[0]}” Press Enter or tap to talk` : `${p.name}: press Enter or tap to go in`; if (sign.textContent !== text) sign.textContent = text; sign.hidden = !text || panel.open; }
   for (const [q, draw] of [['#room', drawRoom], ['#living', drawLiving]]) { const room = $(q); if (room) { if (room.width !== ROOM[0]) [room.width, room.height] = ROOM; draw(room.getContext('2d'), s, phaseOf(s), calm.matches ? 0 : t); } }
 }

@@ -1,11 +1,12 @@
 // The street. It only reads the game state and draws it: no rules in here.
 import { crops, friends } from '../game/content.js';
 import { digSpot, lookOf, plotsOf } from '../game/rules.js';
+import { WIDTH } from '../game/together.js';
 import { growing } from './items.js';
 import { pet, petNames } from './pets.js';
 import { P, disc, lamp, lantern, mural, palm, person, rect, sign, signWidth, thing, tree, vehicle } from './sprites.js';
 
-export const WIDTH = 2250;
+export { WIDTH };
 const LAKE = 140;
 export const places = [
   { id: 'home', name: 'Home', x: 100, half: 52 },
@@ -210,7 +211,7 @@ export class World {
     if (s.things.includes('lights')) for (let x = 14; x < 1590; x += 22) { const at = q => G - 96 + Math.sin(q / 40 * 3.14) * 5, y = at(x); if (night) { c.globalAlpha = 0.25; disc(c, x + 3, y + 3, 7, P.glow); c.globalAlpha = 1; } lantern(c, x, y); for (let i = 6; i < 23; i++) rect(c, x + i, y - 2 + (at(x + 22) - y) * i / 22 + Math.sin(i / 22 * 3.14) * 3, 1, 1, P.ink); }
   }
 
-  draw(s, t, event, calm) {
+  draw(s, t, event, calm, others = []) {
     this.prepare(s); const look = lookOf(s), own = id => s.things.includes(id);
     const { c, w, h, ground: G, cam } = this, ride = s.vehicle !== 'walk', px = Math.round(this.x - cam), step = this.moving ? 1 + (Math.floor(t * 8) % 2) : 0;
     c.drawImage(this.back, 0, 0);
@@ -231,6 +232,7 @@ export class World {
       if (close) this.near = f; this.at[f.id] = x;
       person(c, f.look, x - cam, G + 6, { frame: calm || close ? 0 : 1 + (Math.floor(t * 4 + i) % 2), flip: close ? this.x < x : k >= span });
     });
+    for (const o of others) { const x = Math.round(o.x - cam), go = o.moving && !calm; if (o.ride === 'walk') { person(c, o.look, x, G + 8, { frame: go ? 1 + (Math.floor(t * 8) % 2) : 0, flip: o.left }); continue; } c.save(); if (o.left) { c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); } vehicle(c, o.ride, x, G + 25 - (go ? Math.floor(t * 10) % 2 : 0), o.look); c.restore(); }
     petNames.filter(own).forEach((id, i) => { // everybody follows in a line
       const x = px + (this.face ? 1 : -1) * ((ride ? 38 : 20) + i * 16), hop = this.moving && !calm;
       pet(c, id, x, G + (ride ? 25 : 9), hop || (id === 'bird' && !calm) ? Math.floor(t * (id === 'bird' ? 6 : 8) + i) % 2 : 0, !this.face);

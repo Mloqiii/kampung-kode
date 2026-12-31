@@ -2,11 +2,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { answer, canStart, giveUp, gone, join, leave, newDuel, playerOf, SECTIONS, shared, start, tick, view, wakeAt } from './duel.js';
 import { idsFor, skills } from './bank/index.js';
-import { hats, outfits } from '../../src/game/content.js';
+import { face } from '../../src/game/together.js';
 
 const CLOSE = 20 * 60e3, BIG = 64 * 1024; // an unused room closes after 20 minutes
-const num = (v, max) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0, own = (all, v, d) => typeof v === 'string' && Object.hasOwn(all, v) ? v : d;
-const face = l => ({ skin: num(l?.skin, 3), hair: num(l?.hair, 4), shirt: num(l?.shirt, 5), hat: own(hats, l?.hat, 'none'), outfit: own(outfits, l?.outfit, 'plain') });
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export class Room extends DurableObject {

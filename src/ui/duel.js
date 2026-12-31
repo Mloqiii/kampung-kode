@@ -28,15 +28,16 @@ export class Duel {
   say(why) { this.$('.trouble')?.remove(); this.$('.body')?.insertAdjacentHTML('afterbegin', `<p class="note bad trouble" role="alert">${esc(why)}</p>`); this.el.scrollTop = 0; }
 
   /* ---------- outside the arena ---------- */
-  open() { if (!isOpen) return this.screen('The Colosseum', 'Duel a friend with real code.', '<p class="note">The gates are still closed. The colosseum opens soon!</p>'); this.me ? this.hall() : this.door(); }
+  open(then) { this.then = then; if (!isOpen) return this.screen('The Colosseum', 'Duel a friend with real code.', '<p class="note">The gates are still closed. The colosseum opens soon!</p>'); this.me ? this.hall() : this.door(); }
   door(why) {
-    this.screen('The Colosseum', 'Duel a friend with real code.', `<p>Two players, three rounds, ten minutes. The faster and better coder wins money, experience and things that no shop sells.</p>
-      <form class="enter" data-form="join"><label>Choose a nickname<input name="nick" maxlength="14" minlength="3" required autocomplete="off" value="${esc(this.game.state.name === 'Player' ? '' : this.game.state.name.slice(0, 14))}"></label><button class="big">Join the colosseum</button></form>
+    this.screen(this.then ? 'Play with friends' : 'The Colosseum', this.then ? 'First choose a nickname.' : 'Duel a friend with real code.', `<p>${this.then ? 'Your friends see this name above your head. You use the same name in the colosseum.' : 'Two players, three rounds, ten minutes. The faster and better coder wins money, experience and things that no shop sells.'}</p>
+      <form class="enter" data-form="join"><label>Choose a nickname<input name="nick" maxlength="14" minlength="3" required autocomplete="off" value="${esc(this.game.state.name === 'Player' ? '' : this.game.state.name.slice(0, 14))}"></label><button class="big">${this.then ? 'Use this name' : 'Join the colosseum'}</button></form>
       <p class="note">Other players can see your nickname, so do not use your full real name. The colosseum keeps your nickname, your results and which questions you had, and nothing else about you.</p>
       <details><summary>I already have a secret code</summary><form class="enter" data-form="back"><label>Nickname<input name="nick" maxlength="14" required autocomplete="off"></label><label>Secret code<input name="secret" maxlength="20" required autocomplete="off" autocapitalize="characters" placeholder="ABCD-EFGH-JKLM"></label><button>Come in</button></form></details>`); if (why) this.say(why);
   }
   code() { this.screen(`Welcome, ${esc(this.me.nick)}!`, 'This is your secret code.', `<p class="room-code" data-secret>${esc(this.me.secret)}</p><p><b>Write it down.</b> You need it to play on another device. Nobody can look it up for you, and there is no email to reset it.</p><div class="row"><button data-copy="${esc(this.me.secret)}">Copy the code</button><button class="big" data-hall>I kept it safe</button></div>`); }
   async hall(why) {
+    if (this.then) { const next = this.then; this.then = null; this.el.close(); return next(); } // somebody only needed a nickname
     this.v = null; const token = this.token = {}; this.screen('The Colosseum', `You are ${esc(this.me.nick)}.`, '<p class="note">Opening the gates…</p>');
     let me, board; try { [me, board] = await Promise.all([call('/me', this.me), call('/board')]); } catch (e) { if (token !== this.token || !this.el.open) return; if (e.status === 401) { this.keepMe(null); return this.door(e.message); } this.$('.body').innerHTML = `<div class="row"><button class="big" data-hall>Try again</button></div>`; return this.say(e.message); }
     if (token !== this.token || !this.el.open) return; await this.collect(me); this.board = board; const known = this.known, own = this.game.state, has = (kind, id) => own[kind + 's'].includes(id);
@@ -61,12 +62,12 @@ export class Duel {
     b.disabled = true;
     try { if (kind === 'join') { this.keepMe(await call('/join', { nick: d.nick })); this.code(); } else { const me = await call('/me', d); this.keepMe({ nick: me.nick, secret: d.secret.trim().toUpperCase() }); this.hall(); } } catch (x) { b.disabled = false; this.say(x.message); }
   }
-  async make(b) { b.disabled = true; try { this.enter((await call('/open', this.me)).code); } catch (e) { b.disabled = false; this.say(e.message); } }
+  async make(b) { b.disabled = true; try { const { code } = await call('/open', this.me); this.enter(code); this.game.made(code); } catch (e) { b.disabled = false; this.say(e.message); } }
 
   /* ---------- in a room ---------- */
   enter(code) {
     this.quit(); this.token = {}; this.screen(`Room ${esc(code)}`, 'Finding your place…', '');
-    this.line = live(code, () => ({ ...this.me, look: lookOf(this.game.state), known: this.known }), { heard: m => this.heard(m), lost: () => this.offline(true), over: why => { this.quit(); this.hall(why); } });
+    this.line = live(`/room/${code}`, () => ({ ...this.me, look: lookOf(this.game.state), known: this.known }), { heard: m => this.heard(m), lost: () => this.offline(true), over: why => { this.quit(); this.hall(why); } });
   }
   quit() { this.line?.close(); this.line = this.v = this.drawn = null; clearInterval(this.beat); this.bench?.clear(); this.bench = null; }
   offline(on) { this.el.classList.toggle('offline', on); }
