@@ -4,7 +4,7 @@ A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, 
 
 **[Play it in your browser](https://kampungkode.pages.dev/)**
 
-[![Watch the 46 second trailer](public/trailer.jpg)](https://kampungkode.pages.dev/trailer.mp4)
+[![Watch the 54 second trailer](public/trailer.jpg)](https://kampungkode.pages.dev/trailer.mp4)
 
 ## How to play
 
