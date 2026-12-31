@@ -100,7 +100,7 @@ export class Duel {
   }
   lobby() {
     const v = this.v, common = v.shared.map(k => skills[k]), box = this.$('.ring'), html = `<p>Give this code to your friend:</p><p class="room-code">${esc(v.code)}</p><div class="row"><button data-copy="${esc(v.code)}">Copy the code</button></div>
-      ${!v.foe ? '<p class="note">Your friend opens Kampung Kode, walks to the colosseum and types the code.</p>' : common.length ? `<p class="note good">The game will pick one of these: ${esc(common.join(', '))}.</p>` : '<p class="note bad">You two have no language in common yet. Finish one job in the same language, then make a new room.</p>'}
+      ${!v.foe ? '<p class="note">Your friend opens Wau Code, walks to the colosseum and types the code.</p>' : common.length ? `<p class="note good">The game will pick one of these: ${esc(common.join(', '))}.</p>` : '<p class="note bad">You two have no language in common yet. Finish one job in the same language, then make a new room.</p>'}
       <div class="row"><button class="big" data-ready ${v.foe && common.length ? '' : 'disabled'}>${v.me.ready ? 'Wait, not yet' : 'I am ready'}</button><button data-askleave>Leave</button></div>`;
     if (this.last !== html || !box.innerHTML) { const f = document.activeElement?.dataset; const at = f && 'ready' in f; box.innerHTML = this.last = html; if (at) this.$('[data-ready]').focus(); }
   }

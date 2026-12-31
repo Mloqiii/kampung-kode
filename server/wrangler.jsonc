@@ -1,9 +1,10 @@
 {
+  // The server keeps the game's first name: a new name would be a new, empty server without the players and their wins.
   "name": "kampung-kode",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  // Only the game may use the server, from its own address and the old one. `npm run dev` allows the pages on your own computer instead.
-  "vars": { "ORIGINS": "https://kampungkode.pages.dev https://mloqiii.github.io" },
+  // Only the game may use the server, from its own address and the old ones. `npm run dev` allows the pages on your own computer instead.
+  "vars": { "ORIGINS": "https://waucode.pages.dev https://kampungkode.pages.dev https://mloqiii.github.io" },
   "durable_objects": { "bindings": [{ "name": "TOWN", "class_name": "Town" }, { "name": "ROOM", "class_name": "Room" }, { "name": "STREET", "class_name": "Street" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Town", "Room"] }, { "tag": "v2", "new_sqlite_classes": ["Street"] }],
   "dev": { "ip": "localhost" }

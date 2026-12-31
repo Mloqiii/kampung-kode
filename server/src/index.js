@@ -7,7 +7,7 @@ export { Room, Street, Town };
 const allowed = (env, origin) => env.ORIGINS.split(' ').includes(origin);
 async function answer(req, env) {
   const url = new URL(req.url), origin = req.headers.get('Origin') ?? '', town = env.TOWN.getByName('town');
-  if (!allowed(env, origin)) return new Response('Kampung Kode server', { status: url.pathname === '/' ? 200 : 403 });
+  if (!allowed(env, origin)) return new Response('Wau Code server', { status: url.pathname === '/' ? 200 : 403 });
   const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Cache-Control': 'no-store' } });
   const [, kind, live] = /^\/(room|town)\/([A-Z2-9]{5})$/.exec(url.pathname) ?? [];
   if (live) return req.headers.get('Upgrade') === 'websocket' ? (kind === 'room' ? env.ROOM : env.STREET).getByName(live).fetch(req) : reply({ error: 'This address is for live rooms.' }, 426);

@@ -3,11 +3,11 @@ import { achievements, crops, dishes, finds, fish, foods, friends, games, hats, 
 import { jobById } from '../jobs/index.js';
 import { fillQuests, MAX_TICKETS, newGame, plotsOf, VERSION } from './rules.js';
 
-export const KEY = 'kampung-kode-save';
+export const KEY = 'kampung-kode-save'; // the game's first name. Changing it would lose every saved game
 
 // Accepts only what the game understands, so a damaged or edited file cannot break it.
 export function clean(raw) {
-  if (!raw || typeof raw !== 'object' || raw.version !== VERSION) throw new Error('This is not a Kampung Kode save file.');
+  if (!raw || typeof raw !== 'object' || raw.version !== VERSION) throw new Error('This is not a Wau Code save file.');
   const num = (v, d, max = 1e9) => Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : d;
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   const list = (v, all, start = []) => [...new Set([...start, ...(Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && Object.hasOwn(all, x))])];

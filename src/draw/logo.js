@@ -1,29 +1,47 @@
-// The logo is drawn with code: a kampung house whose wall is a terminal screen.
-const C = { roof: '#e0383e', roofDark: '#a81f3a', trim: '#ffc531', wood: '#f2a33a', woodDark: '#b8651f', screen: '#20204a', prompt: '#4be08a', post: '#7a4322', grass: '#1f9d6b', ink: '#20204a', white: '#ffffff' };
+// The logo is drawn with code: a wau bulan, the Malaysian moon kite, with a command prompt painted on its wing.
+const C = { r: '#e0383e', y: '#ffc531', o: '#f2a33a', g: '#1f9d6b', ink: '#20204a' };
 const FONT = {
   A: ['.#####.', '#######', '##...##', '##...##', '#######', '#######', '##...##', '##...##', '##...##'],
+  C: ['.#####.', '#######', '##...##', '##.....', '##.....', '##.....', '##...##', '#######', '.#####.'],
   D: ['#####..', '######.', '##..###', '##...##', '##...##', '##...##', '##..###', '######.', '#####..'],
   E: ['#######', '#######', '##.....', '######.', '######.', '##.....', '##.....', '#######', '#######'],
-  G: ['.#####.', '#######', '##...##', '##.....', '##.####', '##.####', '##...##', '#######', '.#####.'],
-  K: ['##...##', '##..###', '##.###.', '#####..', '####...', '#####..', '##.###.', '##..###', '##...##'],
-  M: ['##...##', '###.###', '#######', '#######', '##.#.##', '##...##', '##...##', '##...##', '##...##'],
-  N: ['##...##', '###..##', '####.##', '#######', '#######', '##.####', '##..###', '##...##', '##...##'],
   O: ['.#####.', '#######', '##...##', '##...##', '##...##', '##...##', '##...##', '#######', '.#####.'],
-  P: ['######.', '#######', '##...##', '##...##', '#######', '######.', '##.....', '##.....', '##.....'],
   U: ['##...##', '##...##', '##...##', '##...##', '##...##', '##...##', '##...##', '#######', '.#####.'],
+  W: ['##...##', '##...##', '##...##', '##...##', '##.#.##', '#######', '#######', '###.###', '##...##'],
 };
+// The left half of the kite. The right half is its mirror image.
+const KITE = [
+  '...........y',
+  '.......yyyyy',
+  '......y....o',
+  '........yyyy',
+  'y....yyyrrrr',
+  'yyyyyrrrrrrr',
+  'yrrgrrrrrrrr',
+  '.yrrgrrrrrrr',
+  '.yrrrgrrrrrr',
+  '..yrrgrrrrrr',
+  '...yrrrrrrrr',
+  '....yyrrrrrr',
+  '......yyyrrr',
+  '.........yyo',
+  '...........o',
+  '..y........o',
+  '..yy......oo',
+  '..yry....yrr',
+  '..yrryyyyrrr',
+  '...yrrrrrrrr',
+  '...yyrrgrrgr',
+  '.....yyrrrrr',
+  '.......yyyyy',
+  '............',
+];
 
 // Both return a list of [x, y, w, h, colour], so the same drawing can become canvas, SVG or PNG.
 export function mark(ox = 0, oy = 0) {
-  const out = [], r = (x, y, w, h, c) => out.push([x + ox, y + oy, w, h, c]);
-  for (const s of [0, 1, 2]) { r(9 + s, s, 1, 1, C.trim); r(14 - s, s, 1, 1, C.trim); }
-  for (let i = 0; i < 8; i++) r(10 - i, 3 + i, 4 + i * 2, 1, i % 3 === 2 ? C.roofDark : C.roof);
-  r(2, 11, 20, 1, C.trim);
-  r(4, 12, 16, 9, C.wood); r(4, 20, 16, 1, C.woodDark); r(5, 13, 14, 6, C.screen);
-  r(7, 13, 1, 1, C.prompt); r(8, 14, 1, 1, C.prompt); r(9, 15, 1, 1, C.prompt); r(8, 16, 1, 1, C.prompt); r(7, 17, 1, 1, C.prompt);
-  r(11, 17, 4, 1, C.prompt);
-  for (const x of [5, 11, 17]) r(x, 21, 2, 2, C.post);
-  r(1, 23, 22, 1, C.grass);
+  const out = [], r = (x, y, w, c) => out.push([x + ox, y + oy, w, 1, c]);
+  KITE.forEach((half, y) => { for (const m of (half + [...half].reverse().join('')).matchAll(/([a-z])\1*/g)) r(m.index, y, m[0].length, C[m[1]]); });
+  for (const [x, y, w] of [[7, 6, 2], [8, 7, 2], [9, 8, 2], [8, 9, 2], [7, 10, 2], [13, 10, 4]]) r(x, y, w, C.y);
   return out;
 }
 export function word(text, ox, oy, face, shade) {
@@ -33,6 +51,6 @@ export function word(text, ox, oy, face, shade) {
   }));
   return out;
 }
-export const full = { w: 86, h: 26, rects: [...mark(1, 1), ...word('KAMPUNG', 28, 3, C.roof, C.ink), ...word('KODE', 28, 14, C.trim, C.ink)] };
+export const full = { w: 62, h: 26, rects: [...mark(1, 1), ...word('WAU', 28, 3, C.r, C.ink), ...word('CODE', 28, 14, C.y, C.ink)] };
 export const icon = { w: 24, h: 24, rects: mark() };
-export const svg = ({ w, h, rects }, bg = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" role="img" aria-label="Kampung Kode">${bg}${rects.map(([x, y, a, b, c]) => `<path fill="${c}" d="M${x} ${y}h${a}v${b}h-${a}z"/>`).join('')}</svg>`;
+export const svg = ({ w, h, rects }, bg = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" role="img" aria-label="Wau Code">${bg}${rects.map(([x, y, a, b, c]) => `<path fill="${c}" d="M${x} ${y}h${a}v${b}h-${a}z"/>`).join('')}</svg>`;

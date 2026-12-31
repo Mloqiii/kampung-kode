@@ -219,12 +219,12 @@ document.addEventListener('click', e => {
   else if ('continue' in d) begin();
   else if ('first' in d) { page = 'jobs'; tab = 'all'; world.x = 485; startJob('lin-1'); render(); }
   else if ('style' in d) creator(false);
-  else if ('export' in d) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' })); a.download = 'kampung-kode-save.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+  else if ('export' in d) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' })); a.download = 'wau-code-save.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 });
 document.addEventListener('change', async e => {
   if (e.target.id === 'song') { volume.song = e.target.value; keepVolume(); return; }
   if (e.target.id !== 'import' || !e.target.files[0]) return;
-  try { const s = clean(JSON.parse(await e.target.files[0].text())); put(s); dispatch({ type: 'visit', date: localDate() }); toast(`Welcome back, <b>${esc(s.name)}</b>.`, 'good'); } catch { toast('That file is not a Kampung Kode save.', 'bad'); }
+  try { const s = clean(JSON.parse(await e.target.files[0].text())); put(s); dispatch({ type: 'visit', date: localDate() }); toast(`Welcome back, <b>${esc(s.name)}</b>.`, 'good'); } catch { toast('That file is not a Wau Code save.', 'bad'); }
 });
 const keepVolume = () => { sound.level(volume); try { store.setItem(KEY + '-volume', JSON.stringify(volume)); } catch { /* the choice lasts until the page closes */ } };
 const desk = e => e.target.closest('#duel') ? duel.bench : work;

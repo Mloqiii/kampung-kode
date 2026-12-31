@@ -30,7 +30,7 @@ export class Together {
   inside(why) {
     const all = [{ name: `${this.game.me().nick} (you)`, look: lookOf(this.game.state) }, ...this.people.values()];
     this.screen('Your town', this.away ? 'You lost the connection. Trying to come back…' : 'Give this code to your friends.', `<p class="room-code">${esc(this.code)}</p><div class="row"><button class="big" data-copy>Copy the code</button><button data-leave>Leave the town</button></div>
-      <p>Your friend opens Kampung Kode, presses <b>Play with friends</b> and types the code.</p><h3 class="group">In town now: ${all.length} of ${MOST}</h3><ul class="here">${all.map(p => `<li><canvas aria-hidden="true"></canvas><b>${esc(p.name)}</b></li>`).join('')}</ul>`, why);
+      <p>Your friend opens Wau Code, presses <b>Play with friends</b> and types the code.</p><h3 class="group">In town now: ${all.length} of ${MOST}</h3><ul class="here">${all.map(p => `<li><canvas aria-hidden="true"></canvas><b>${esc(p.name)}</b></li>`).join('')}</ul>`, why);
     this.el.querySelectorAll('.here canvas').forEach((c, i) => preview(c, 24, 32, k => person(k, all[i].look, 12, 30)));
   }
   async start(b) { b.disabled = true; try { this.join((await call('/town', this.game.me())).code); } catch (e) { this.open(e.message); } }

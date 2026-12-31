@@ -1,10 +1,10 @@
-<p align="center"><img src="public/logo.png" alt="Kampung Kode" width="520"></p>
+<p align="center"><img src="public/logo.png" alt="Wau Code" width="420"></p>
 
 A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, HTML & CSS, Java, C, Lua and Regex. You move to a small Malaysian town with RM20 and a rented room, do real coding jobs, and spend your pay on food, a house, a car and a cat.
 
-**[Play it in your browser](https://kampungkode.pages.dev/)**
+**[Play it in your browser](https://waucode.pages.dev/)**
 
-[![Watch the 58 second trailer](public/trailer.jpg)](https://kampungkode.pages.dev/trailer.mp4)
+[![Watch the 58 second trailer](public/trailer.jpg)](https://waucode.pages.dev/trailer.mp4)
 
 ## How to play
 
@@ -64,7 +64,7 @@ npm install
 npm run dev
 ```
 
-The game is hosted on Cloudflare Pages, and `npm run deploy` puts a new version online. The page in `old-address` stays on GitHub Pages and helps players take their saved game to the new address.
+The game is hosted on Cloudflare Pages, and `npm run deploy` puts a new version online. The game used to be called Kampung Kode. The page in `old-address` is what people see at its old addresses, and it helps players take their saved game along. `npm run deploy-old-address` puts it online.
 
 The tests solve every job with its sample answer, make sure an empty answer fails, and check pay, prices and saving. They also play duels and solve every kind of duel question.
 

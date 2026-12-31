@@ -1,5 +1,5 @@
 {
-  "name": "kampung-kode",
+  "name": "wau-code",
   "private": true,
   "version": "3.0.0",
   "type": "module",
@@ -10,7 +10,8 @@
     "prebuild": "npm run python-files",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "npm test && npm run build && npm --prefix server exec -- wrangler pages deploy dist --project-name kampungkode --branch main",
+    "deploy": "npm test && npm run build && npm --prefix server exec -- wrangler pages deploy dist --project-name waucode --branch main",
+    "deploy-old-address": "npm --prefix server exec -- wrangler pages deploy old-address --project-name kampungkode --branch main",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
