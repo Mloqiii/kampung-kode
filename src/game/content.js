@@ -137,6 +137,14 @@ export const hats = {
   ears: { name: 'Cat ears', price: 95 }, cowboy: { name: 'Cowboy hat', price: 130 }, wizard: { name: 'Wizard hat', price: 600 }, halo: { name: 'Halo', price: 1500 }, helm: { name: 'Knight helmet', price: 0, from: 'hana' },
   gladiator: { name: 'Gladiator helmet', price: 0, won: 1 }, laurel: { name: 'Laurel wreath', price: 0, won: 10 }, // `won` is how many duels it takes
 };
+export const EMOTE = 4; // seconds
+export const emotes = { // `free` ones are everybody's from the start
+  wave: { name: 'Wave', free: true, sound: 'chat' }, silat: { name: 'Silat pose', free: true, sound: 'ready' }, wau: { name: 'Fly a wau', free: true, sound: 'harvest' }, tehtarik: { name: 'Teh tarik', free: true, sound: 'splash' }, joget: { name: 'Joget', free: true, sound: 'quest' },
+  typing: { name: 'Typing fast', free: true, sound: 'type' }, bug: { name: 'Bug!', free: true, sound: 'no' }, works: { name: 'It works!', free: true, sound: 'badge' }, loading: { name: 'Brain loading…', free: true, sound: 'click' }, sleep: { name: 'Sleepy coder', free: true, sound: 'sleep' },
+  clap: { name: 'Clap', free: true, sound: 'coin' }, love: { name: 'Love', free: true, sound: 'heart' }, duck: { name: 'Ask the duck', free: true, sound: 'duckling' },
+  sepak: { name: 'Sepak raga', price: 120, sound: 'step' }, kompang: { name: 'Kompang', price: 180, sound: 'dig' }, bungaapi: { name: 'Bunga api', price: 300, sound: 'firework' }, duit: { name: 'Money rain', price: 1500, sound: 'buy' },
+  harimau: { name: 'Tiger spirit', price: 0, won: 2, sound: 'slash' }, keris: { name: 'Golden keris', price: 0, won: 4, sound: 'win' }, petir: { name: 'Lightning', price: 0, won: 7, sound: 'level' }, // `won` is how many duels it takes
+};
 export const outfits = {
   plain: { name: 'Plain shirt', price: 0 }, champion: { name: 'Champion belt', price: 0, won: 5 }, stripes: { name: 'Striped shirt', price: 50 }, football: { name: 'Football kit', price: 95 }, batik: { name: 'Batik shirt', price: 160 }, hoodie: { name: 'Coder hoodie', price: 220 }, suit: { name: 'Sharp suit', price: 650 }, gold: { name: 'Gold jacket', price: 3500 },
   baju: { name: 'Baju Melayu', price: 180 }, raincoat: { name: 'Yellow raincoat', price: 120 }, robot: { name: 'Robot suit', price: 1200 }, knight: { name: 'Shining armour', price: 2200 },

@@ -1,7 +1,8 @@
 // The street. It only reads the game state and draws it: no rules in here.
-import { crops, friends } from '../game/content.js';
+import { crops, EMOTE, friends } from '../game/content.js';
 import { digSpot, lookOf, plotsOf } from '../game/rules.js';
 import { WIDTH } from '../game/together.js';
+import { emote } from './emotes.js';
 import { growing } from './items.js';
 import { pet, petNames } from './pets.js';
 import { P, disc, lamp, lantern, mural, palm, person, rect, sign, signWidth, thing, tree, vehicle } from './sprites.js';
@@ -225,6 +226,7 @@ export class World {
     if (own('swing')) thing.swing(c, Math.round(1186 - cam), G + 3, calm ? 0 : t); if (own('ferris')) thing.ferris(c, Math.round(1748 - cam), G + 2, calm ? 0 : t); if (own('fountain')) thing.fountain(c, Math.round(1358 - cam), G + 4, calm ? 0.4 : t);
     if (event === 'festival' && ['night', 'sunset'].includes(this.phase)) for (let i = 0; i < 4; i++) { const k = calm ? 0.5 : (t * 0.45 + i * 0.27) % 1, n = Math.floor(t * 0.45 + i * 0.27), x = (i * 97 + n * 61) % w, y = G * (0.18 + (i * 3 + n) % 4 * 0.09); if (k < 0.3) rect(c, x, G - (G - y) * k / 0.3, 1, 4, P.glow); else { c.globalAlpha = 1 - (k - 0.3) / 0.7; for (let j = 0; j < 20; j++) { const a = j / 20 * 6.283, r = (k - 0.3) * 44 * (j % 2 ? 1 : 0.6); rect(c, x + Math.cos(a) * r, y + Math.sin(a) * r + k * 6, 2, 2, [P.pink, P.yellow, P.leaf, P.sky, P.red][(i + n + j % 2) % 5]); } c.globalAlpha = 1; } }
     if (!calm) for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i / 5) % 1; c.globalAlpha = 0.5 * (1 - k); rect(c, 295 - cam + Math.sin(k * 8 + i) * 2, G - 26 - k * 14, 2, 2, P.white); } c.globalAlpha = 1;
+    const act = (e, who, x, y, flip) => e && t - e.at < EMOTE && !emote(c, e.id, who, x, y, calm ? 1 : Math.max(0, t - e.at), flip); // true when it was drawn
     const dig = digSpot(s, 40, 1590); this.dig = dig; if (dig !== null) { const k = calm ? 1 : Math.floor(t * 3) % 4; rect(c, dig - cam - 4, G + 14, 9, 2, '#8a7f58'); for (const [a, b] of [[[0, 6]], [[-4, 9], [3, 4]], [[4, 8]], [[-2, 5], [5, 10]]][k]) { rect(c, dig - cam + a, G + 14 - b, 1, 3, P.yellow); rect(c, dig - cam + a - 1, G + 15 - b, 3, 1, P.yellow); } }
     this.near = null; this.at = {};
     folk.forEach((f, i) => {
@@ -232,13 +234,14 @@ export class World {
       if (close) this.near = f; this.at[f.id] = x;
       person(c, f.look, x - cam, G + 6, { frame: calm || close ? 0 : 1 + (Math.floor(t * 4 + i) % 2), flip: close ? this.x < x : k >= span });
     });
-    for (const o of others) { const x = Math.round(o.x - cam), go = o.moving && !calm; if (o.ride === 'walk') { person(c, o.look, x, G + 8, { frame: go ? 1 + (Math.floor(t * 8) % 2) : 0, flip: o.left }); continue; } c.save(); if (o.left) { c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); } vehicle(c, o.ride, x, G + 25 - (go ? Math.floor(t * 10) % 2 : 0), o.look); c.restore(); }
+    for (const o of others) { const x = Math.round(o.x - cam), go = o.moving && !calm, acts = act(o.emote, o.look, x, G + 8, o.left); if (acts && o.ride === 'walk') continue; if (o.ride === 'walk') { person(c, o.look, x, G + 8, { frame: go ? 1 + (Math.floor(t * 8) % 2) : 0, flip: o.left }); continue; } c.save(); if (o.left) { c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); } vehicle(c, o.ride, x, G + 25 - (go ? Math.floor(t * 10) % 2 : 0), acts ? null : o.look); c.restore(); }
     petNames.filter(own).forEach((id, i) => { // everybody follows in a line
       const x = px + (this.face ? 1 : -1) * ((ride ? 38 : 20) + i * 16), hop = this.moving && !calm;
       pet(c, id, x, G + (ride ? 25 : 9), hop || (id === 'bird' && !calm) ? Math.floor(t * (id === 'bird' ? 6 : 8) + i) % 2 : 0, !this.face);
     });
-    if (ride) { c.save(); if (this.face) { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); } vehicle(c, s.vehicle, px, G + 27 - (this.moving && !calm ? Math.floor(t * 10) % 2 : 0), look); c.restore(); }
-    else { person(c, look, px, G + 9, { frame: step, flip: this.face }); if (event === 'rain' && s.things.includes('umbrella')) { const u = px + (this.face ? -3 : 3); rect(c, u, G - 18, 1, 14, P.woodD); for (let i = 0; i < 7; i++) rect(c, u - 2 - i * 1.4, G - 25 + i, 5 + i * 2.8, 1, i === 6 ? P.redD : P.red); } }
+    const acts = act(this.emote, look, px, G + 9, this.face);
+    if (ride) { c.save(); if (this.face) { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); } vehicle(c, s.vehicle, px, G + 27 - (this.moving && !calm ? Math.floor(t * 10) % 2 : 0), acts ? null : look); c.restore(); }
+    else if (!acts) { person(c, look, px, G + 9, { frame: step, flip: this.face }); if (event === 'rain' && s.things.includes('umbrella')) { const u = px + (this.face ? -3 : 3); rect(c, u, G - 18, 1, 14, P.woodD); for (let i = 0; i < 7; i++) rect(c, u - 2 - i * 1.4, G - 25 + i, 5 + i * 2.8, 1, i === 6 ? P.redD : P.red); } }
     if (event === 'rain') { c.globalAlpha = 0.55; for (let i = 0; i < w * 0.7; i++) { const x = (i * 61 + (calm ? 0 : t * -40)) % w, y = (i * 97 + (calm ? 0 : t * 260)) % h; rect(c, (x + w) % w, y, 1, 5, '#cfe9ff'); } c.globalAlpha = 1; }
     if (this.phase === 'night' && !calm) for (let i = 0; i < 8; i++) { if (Math.sin(t * 2 + i * 2) > 0) rect(c, (i * 71 + Math.sin(t + i) * 12 - cam * 0.9 % w + w * 9) % w, G + 38 + (i * 13) % 40, 1, 1, P.glow); }
   }

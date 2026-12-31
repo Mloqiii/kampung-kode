@@ -1,5 +1,5 @@
-import { achievements, crops, dishes, events, finds, fish, foods, FORGET, friends, games, hats, hearts, homes, items, levelAt, levelOf, monsters, outfits, quests, ranks, rarity, shops, SIZE, STEPS, talents, things, tiers, vehicles } from '../game/content.js';
-import { canCook, canGive, canTalk, digSpot, dishEnergy, ducksFor, heartsFor, points, shopPay, shopsPay, towerPay, heartsOf, plotsOf, prizeFor, sellPrice, skillsAt, energyCost, eventOf, isDaily, isOpen, nextRank, payFor, price, doneCount } from '../game/rules.js';
+import { achievements, crops, dishes, emotes, events, finds, fish, foods, FORGET, friends, games, hats, hearts, homes, items, levelAt, levelOf, monsters, outfits, quests, ranks, rarity, shops, SIZE, STEPS, talents, things, tiers, vehicles } from '../game/content.js';
+import { canCook, canEmote, canGive, canTalk, digSpot, dishEnergy, ducksFor, heartsFor, points, shopPay, shopsPay, towerPay, heartsOf, plotsOf, prizeFor, sellPrice, skillsAt, energyCost, eventOf, isDaily, isOpen, nextRank, payFor, price, doneCount } from '../game/rules.js';
 import { jobs, skills } from '../jobs/index.js';
 import { songs } from '../sound/songs.js';
 
@@ -62,6 +62,11 @@ export const panels = {
   },
   bag: s => head('Your bag', 'Sell it, cook it, or make a friend happy.', 'bag') + `<div class="body"><div class="row"><button class="big" data-open="home:cook">Cook at home</button><button data-open="lake">Go fishing</button><button data-open="garden">Go to the garden</button></div>${bag(s)}<h3 class="group">Treasure</h3><p>${digSpot(s, 0, 9) === null ? 'You found today’s treasure. Another one hides tomorrow.' : 'Something is hidden on the street today. Look for the sparkle, and dig!'}</p>${album(finds, s.found)}<h3 class="group">Dishes you have cooked</h3>${album(dishes, s.cooked)}</div>`,
 
+  emotes(s) {
+    const mine = Object.keys(emotes).filter(id => canEmote(s, id)), rest = Object.keys(emotes).filter(id => !mine.includes(id));
+    return head('Emotes', 'Pick one. Friends in your town see it too.') + `<div class="body"><ul class="gifts emotes">${mine.map(id => `<li><button data-emote="${id}">${art('emote', id)}<span>${emotes[id].name}</span></button></li>`).join('')}</ul>
+      ${rest.length ? `<h3 class="group">More emotes</h3><ul class="cards">${rest.map(id => { const e = emotes[id]; return card(art('emote', id), e.name, e.won ? `Win ${e.won} duels in the colosseum` : 'Yours forever once you buy it', e.won ? '' : buyButton(s, 'emote', id, false)); }).join('')}</ul>` : ''}</div>`;
+  },
   butik(s) {
     const list = (kind, all, own) => `<ul class="cards">${Object.entries(all).map(([id, h]) => { const has = s[own].includes(id); return card(art(kind, id), h.name, h.won && !has ? `Win ${h.won} duel${h.won > 1 ? 's' : ''} in the colosseum` : h.from && !has ? `A present from ${friends[h.from].name}, when you are best friends` : has ? 'In your wardrobe' : 'New in the window', (h.from || h.won) && !has ? '' : buyButton(s, kind, id, has, s[kind] === id)); }).join('')}</ul>`;
     return head('Butik Mei', 'Hats and shirts. Everybody in town sees what you wear.', 'shop') + `<div class="body"><h3 class="group">Hats</h3>${list('hat', hats, 'hats')}<h3 class="group">Shirts</h3>${list('outfit', outfits, 'outfits')}</div>`;

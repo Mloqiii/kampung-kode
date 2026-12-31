@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 const PAID = 3, NEW = 40; // paid duels for one player a day, and new players in one hour
 export const PRIZES = { won: [150, 60], lost: [50, 20], draw: [100, 40] };
-const ITEMS = [[1, 'gladiator'], [3, 'cup'], [5, 'champion'], [10, 'laurel']]; // after this many wins that count
+const ITEMS = [[1, 'gladiator'], [2, 'harimau'], [3, 'cup'], [4, 'keris'], [5, 'champion'], [7, 'petir'], [10, 'laurel']]; // after this many wins that count
 const day = (now, back = 0) => new Date(now + 8 * 3600e3 - back * 864e5).toISOString().slice(0, 10), monday = now => day(now, (new Date(now + 8 * 3600e3).getUTCDay() + 6) % 7); // Malaysian time
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 export const letters = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => LETTERS[x % LETTERS.length]).join('');

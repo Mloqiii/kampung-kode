@@ -3,14 +3,15 @@ import '@fontsource-variable/jetbrains-mono';
 import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import './style.css';
-import { act, digSpot, energyCost, eventOf, isDaily, isOpen, lookOf, newGame, RuleError } from './game/rules.js';
-import { clientLook, clientPet, crops, events, friends, monsters, things, vehicles } from './game/content.js';
+import { act, canEmote, digSpot, energyCost, eventOf, isDaily, isOpen, lookOf, newGame, RuleError } from './game/rules.js';
+import { clientLook, clientPet, crops, EMOTE, emotes, events, friends, monsters, things, vehicles } from './game/content.js';
 import { clean, KEY, load, save } from './game/save.js';
 import { arrive } from './game/arrive.js';
 import { jobById, jobs } from './jobs/index.js';
 import { homeDraw, places, phaseOf, preview, WIDTH, World } from './draw/world.js';
 import { drawLiving, drawRoom, ROOM } from './draw/room.js';
 import { food, hairNames, person, shirts, skins, thing, thingSize, vehicle } from './draw/sprites.js';
+import { emote } from './draw/emotes.js';
 import { icon } from './draw/icons.js';
 import { monster } from './draw/monsters.js';
 import { growing, item, shopArt } from './draw/items.js';
@@ -119,6 +120,12 @@ function startJob(id) {
   work.open(id);
 }
 
+const emoteArt = (k, id, t) => emote(k, id, lookOf(state), 22, 44, t);
+function perform(id) {
+  if (!canEmote(state, id)) return; if (panel.open) panel.close();
+  goal = null; world.emote = { id, at: performance.now() / 1000 }; beep(emotes[id].sound); together.tell(true); together.emote(id);
+}
+
 /* ---------- drawing the screens ---------- */
 function show(id) {
   if (page !== id && playing) beep('door');
@@ -152,6 +159,7 @@ function paint(root) {
     if (art === 'item') preview(c, 24, 20, k => item[id](k));
     if (art === 'bed') preview(c, 24, 20, k => { k.fillStyle = '#4a2f1a'; k.fillRect(3, 16, 18, 4); growing(k, id, 12, 17, +c.dataset.k); });
     if (art === 'hat' || art === 'outfit') preview(c, 28, 30, k => person(k, { ...lookOf(state), [art]: id }, 14, 28));
+    if (art === 'emote') preview(c, 44, 48, k => emoteArt(k, id, 1));
     if (art === 'friend') preview(c, 20, 26, k => person(k, friends[id].look, 10, 24));
     if (art === 'spot') { const at = places.find(q => q.id === id); preview(c, 116, 92, k => { k.fillStyle = '#6ec6e8'; k.fillRect(0, 0, 116, 92); world.prepare(state); k.drawImage(world.street, Math.round(58 - at.x), 88 - world.ground); }); }
     if (art === 'look') preview(c, 16, 22, k => person(k, readLook(), 8, 21));
@@ -205,14 +213,15 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.floor && b.closest('#panel')) return play.climb(+d.floor);
-  if (!d.act && !d.open && !('answer' in d) && !('duck' in d) && !('tea' in d) && !('line' in d) && !('card' in d) && b.id !== 'pull') beep('close' in d ? 'close' : 'click');
+  if (!d.act && !d.open && !('answer' in d) && !('duck' in d) && !('tea' in d) && !('line' in d) && !('card' in d) && !d.emote && b.id !== 'pull') beep('close' in d ? 'close' : 'click');
   if ('close' in d) { page = b.closest('#work, #play') ? page : null; b.closest('dialog').close(); }
   else if (d.act) { const a = JSON.parse(d.act), ok = dispatch(a); if (ok && d.then) show(d.then); else if (ok && a.type === 'chat') typeOut(panel.querySelector('[data-say]')); }
+  else if (d.emote) perform(d.emote);
   else if (d.open) show(d.open);
   else if (d.job) startJob(d.job);
   else if (d.game) play.open(d.game);
   else if (d.fish && b.closest('#panel')) play.fish();
-  else if ('pat' in d) { const mine = petNames.filter(x => state.things.includes(x)), id = mine[Math.floor(Math.random() * mine.length)]; if (dispatch({ type: 'pat' })) { beep({ itik: 'duckling', gajah: 'bass', kancil: 'hen' }[id] ?? id); toast(`<b>${things[id].name}</b> ${{ cat: 'purrs like a tiny motorbike.', chicken: 'allows it. Once.', rabbit: 'does a happy jump.', turtle: 'smiles. Slowly.', bird: 'says “git push!”', goat: 'tries to eat your sleeve.', itik: 'falls asleep in your hand.', kancil: 'pretends not to like it.', gajah: 'gives you a hug with its trunk.' }[id]}`, 'good'); } }
+  else if ('pat' in d) { const mine = petNames.filter(x => state.things.includes(x)), id = mine[Math.floor(Math.random() * mine.length)]; if (dispatch({ type: 'pat' })) { beep({ itik: 'duckling', gajah: 'bounce', kancil: 'hen' }[id] ?? id); toast(`<b>${things[id].name}</b> ${{ cat: 'purrs like a tiny motorbike.', chicken: 'allows it. Once.', rabbit: 'does a happy jump.', turtle: 'smiles. Slowly.', bird: 'says “git push!”', goat: 'tries to eat your sleeve.', itik: 'falls asleep in your hand.', kancil: 'pretends not to like it.', gajah: 'gives you a hug with its trunk.' }[id]}`, 'good'); } }
   else if (d.tab) { tab = d.tab; render(); }
   else if ('goals' in d) { showGoals = !showGoals; render(); $('#hud [data-goals]').focus(); }
   else if ('new' in d) creator(true);
@@ -239,6 +248,7 @@ addEventListener('keydown', e => {
   if (!playing || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (dirs[e.key]) { keys.add(dirs[e.key]); goal = null; e.preventDefault(); }
   else if (['Enter', ' ', 'e', 'E', 'ArrowUp'].includes(e.key) && e.target === street) { const p = near(); if (p) { e.preventDefault(); enter(p.id); } }
+  else if (e.key === 'q' || e.key === 'Q') show('emotes');
   else if (/^[1-8]$/.test(e.key)) show(Object.keys(slots)[e.key - 1]);
 });
 addEventListener('keyup', e => { if (dirs[e.key]) keys.delete(dirs[e.key]); });
@@ -257,10 +267,11 @@ function frame(ms) {
   if (playing && !panel.open && !$('#visit').open) {
     let dir = (keys.has(1) ? 1 : 0) - (keys.has(-1) ? 1 : 0); const step = SPEED * vehicles[s.vehicle].speed * dt;
     if (goal && !dir) { const d = goal.x - world.x; if (Math.abs(d) <= step) { world.x = goal.x; const { open } = goal; goal = null; if (open) enter(open); } else dir = Math.sign(d); }
-    world.moving = !!dir; if (dir) { if ((walked += dt) > 0.27) { walked = 0; if (s.vehicle === 'walk') beep('step'); } world.face = dir < 0; world.x = Math.max(12, Math.min(WIDTH - 12, world.x + dir * step)); }
+    world.moving = !!dir; if (dir) { world.emote = null; if ((walked += dt) > 0.27) { walked = 0; if (s.vehicle === 'walk') beep('step'); } world.face = dir < 0; world.x = Math.max(12, Math.min(WIDTH - 12, world.x + dir * step)); }
   } else { world.moving = false; if (!playing) world.x = calm.matches ? 300 : 870 + Math.sin(t * 0.04 - 2.2) * 640; }
   if (playing) together.tell(); const others = playing ? together.others(dt) : []; world.draw(s, t, eventOf(s), calm.matches, others); together.label(others);
   if (playing) { const p = near(), sign = $('#sign'), text = !p ? '' : p.id === 'dig' ? 'Something shines here: press Enter or tap to dig' : p.person ? `${p.person.name}: “${p.person.lines[0]}” Press Enter or tap to talk` : `${p.name}: press Enter or tap to go in`; if (sign.textContent !== text) sign.textContent = text; sign.hidden = !text || panel.open; }
+  if (panel.open && page === 'emotes' && !calm.matches) for (const c of panel.querySelectorAll('[data-art=emote]')) { const k = c.getContext('2d'); k.clearRect(0, 0, 44, 48); emoteArt(k, c.dataset.id, t % EMOTE); }
   for (const [q, draw] of [['#room', drawRoom], ['#living', drawLiving]]) { const room = $(q); if (room) { if (room.width !== ROOM[0]) [room.width, room.height] = ROOM; draw(room.getContext('2d'), s, phaseOf(s), calm.matches ? 0 : t); } }
 }
 new ResizeObserver(() => { world.resize(); placeGoals(); }).observe(street);

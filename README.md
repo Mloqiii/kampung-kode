@@ -16,7 +16,7 @@ A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, 
 6. Every job also gives you tickets for the arcade, the lake and the Bug tower, and makes your garden grow.
 7. Every new level gives you a talent point. Open your name at the top left to use it.
 
-There are 146 jobs in 11 skills, from a first `ls` to window functions, rebasing, closures and grid layouts. Each job has three hints. Around the jobs there are 134 achievements, a tower with 12 monsters that ask coding questions, 11 friends to make, 8 arcade games, fishing, a garden, a kitchen, hidden treasure, 6 businesses to own, 9 talents, pets, hats, 8 homes, a town board with small goals, and calm music that changes with the day.
+There are 146 jobs in 11 skills, from a first `ls` to window functions, rebasing, closures and grid layouts. Each job has three hints. Around the jobs there are 134 achievements, a tower with 12 monsters that ask coding questions, 11 friends to make, 8 arcade games, fishing, a garden, a kitchen, hidden treasure, 6 businesses to own, 9 talents, pets, hats, 20 emotes, 8 homes, a town board with small goals, and calm music that changes with the day.
 
 The game saves by itself in your browser, and you can save to a file from your profile.
 

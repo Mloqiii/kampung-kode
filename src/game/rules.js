@@ -1,6 +1,6 @@
 // The rules of the game. No screen, storage or clock here: act(state, action) returns a new state and
 // what happened. A future server can run exactly the same code.
-import { achievementGift, achievements, crops, dishes, events, finds, fish, foods, FORGET, friends, games, hats, hearts, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, tiers, vehicles } from './content.js';
+import { achievementGift, achievements, crops, dishes, emotes, events, finds, fish, foods, FORGET, friends, games, hats, hearts, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, tiers, vehicles } from './content.js';
 import { jobById, jobs, skills } from '../jobs/index.js';
 
 export const VERSION = 1;
@@ -15,7 +15,7 @@ export function newGame({ name = 'Player', look = {}, seed = 1 } = {}) {
     money: 20, xp: 0, rank: 0, energy: 80, fed: 0, day: 1, dayJobs: 0, done: {}, tries: {}, helped: {},
     homes: ['room'], home: 'room', vehicles: ['walk'], vehicle: 'walk', things: [], eaten: {}, badges: [],
     daily: null, streak: { count: 0, last: null }, combo: 0, tickets: 2, quests: [],
-    hats: ['none'], hat: 'none', outfits: ['plain'], outfit: 'plain', garden: [], bag: {}, caught: {}, grown: {}, friends: {}, talked: {}, gave: {}, best: {},
+    hats: ['none'], hat: 'none', outfits: ['plain'], outfit: 'plain', emotes: [], garden: [], bag: {}, caught: {}, grown: {}, friends: {}, talked: {}, gave: {}, best: {},
     talents: {}, shops: {}, cooked: {}, found: {}, tower: 0, dug: 0, prizes: [],
     stats: { earned: 0, noHint: 0, hints: 0, comeback: 0, bestDay: 0, expert: 0, practice: 0, rainJobs: 0, bestStreak: 0, jobs: 0, harder: 0, daily: 0, bestCombo: 0, quests: 0, plays: 0, chats: 0, gifts: 0, sold: 0, pats: 0, casts: 0, master: 0, fights: 0, unhurt: 0, planted: 0, shopEarned: 0, homemade: 0, homeMeals: 0 } });
 }
@@ -50,6 +50,7 @@ export const canCook = (s, id) => Object.entries(dishes[id].needs).every(([i, k]
 export const dishEnergy = (s, id) => dishes[id].energy + 5 * step(s, 'chef');
 export const towerPay = (s, floor) => floor > s.tower ? 40 + floor * 35 : 12 + floor * 7; // the first win on a floor pays a lot more
 export const digSpot = (s, from, to) => s.dug === s.day ? null : from + mix(s.seed + 5, s.day) % (to - from);
+export const canEmote = (s, id) => Object.hasOwn(emotes, id) && (!!emotes[id].free || s.emotes.includes(id));
 export const lookOf = s => ({ ...s.look, hat: s.hat, outfit: s.outfit });
 export const plotsOf = s => PLOTS + perk(s, 'plots');
 export const ticketsFor = s => 2 + perk(s, 'tickets');
@@ -85,8 +86,8 @@ export function payFor(s, job) {
 }
 
 export function price(s, kind, id) {
-  const ev = events[eventOf(s)], p = { home: homes, vehicle: vehicles, thing: things, food: foods, hat: hats, outfit: outfits, seed: crops, shop: shops }[kind][id].price;
-  return Math.max(kind === 'food' ? 1 : 0, Math.round(p * (1 - 0.04 * step(s, 'bargain')) * (kind === 'food' ? ev.food ?? 1 : ['thing', 'hat', 'outfit'].includes(kind) ? ev.things ?? 1 : 1)));
+  const ev = events[eventOf(s)], p = { home: homes, vehicle: vehicles, thing: things, food: foods, hat: hats, outfit: outfits, emote: emotes, seed: crops, shop: shops }[kind][id].price;
+  return Math.max(kind === 'food' ? 1 : 0, Math.round(p * (1 - 0.04 * step(s, 'bargain')) * (kind === 'food' ? ev.food ?? 1 : ['thing', 'hat', 'outfit', 'emote'].includes(kind) ? ev.things ?? 1 : 1)));
 }
 export const nextRank = s => ranks[s.rank + 1] ?? null;
 const dayNumber = date => Math.round(Date.parse(date + 'T00:00:00Z') / 86400000);
@@ -182,14 +183,14 @@ const actions = {
     news.push({ type: 'ate', name: f.name });
   },
   buy(s, { kind, id }, news) {
-    const [all, own] = { home: [homes, 'homes'], vehicle: [vehicles, 'vehicles'], thing: [things, 'things'], hat: [hats, 'hats'], outfit: [outfits, 'outfits'] }[kind] ?? no('Unknown shop');
+    const [all, own] = { home: [homes, 'homes'], vehicle: [vehicles, 'vehicles'], thing: [things, 'things'], hat: [hats, 'hats'], outfit: [outfits, 'outfits'], emote: [emotes, 'emotes'] }[kind] ?? no('Unknown shop');
     if (!has(all, id)) no('Not for sale');
-    if (s[own].includes(id)) no('You already own this.');
+    if (all[id].free || s[own].includes(id)) no('You already own this.');
     if (all[id].from) no('This is a present from a friend.');
     if (all[id].won) no('You can only win this in the colosseum.');
     spend(s, price(s, kind, id));
     s[own].push(id);
-    if (kind !== 'thing') s[kind] = id;
+    if (kind !== 'thing' && kind !== 'emote') s[kind] = id;
     news.push({ type: 'bought', kind, id, name: all[id].name });
   },
   use(s, { kind, id }) { if (!['home', 'vehicle', 'hat', 'outfit'].includes(kind) || !s[kind + 's'].includes(id)) no('You do not own this.'); s[kind] = id; },
@@ -295,7 +296,7 @@ const actions = {
     if (!Number.isInteger(p?.id) || ![p.money, p.xp].every(n => Number.isInteger(n) && n >= 0 && n <= 500)) no('This prize cannot be read.');
     if (s.prizes.includes(p.id)) return;
     s.prizes = [...s.prizes, p.id].slice(-200); s.money += p.money; s.stats.earned += p.money; s.xp += p.xp; let name = null;
-    for (const [all, own] of [[hats, 'hats'], [outfits, 'outfits'], [things, 'things']]) if (typeof p.item === 'string' && has(all, p.item) && all[p.item].won) { name = all[p.item].name; if (!s[own].includes(p.item)) s[own].push(p.item); }
+    for (const [all, own] of [[hats, 'hats'], [outfits, 'outfits'], [things, 'things'], [emotes, 'emotes']]) if (typeof p.item === 'string' && has(all, p.item) && all[p.item].won) { name = all[p.item].name; if (!s[own].includes(p.item)) s[own].push(p.item); }
     news.push({ type: 'duelPrize', money: p.money, xp: p.xp, item: name && p.item, name });
   },
   dig(s, _, news) {

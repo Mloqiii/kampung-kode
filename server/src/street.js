@@ -1,5 +1,6 @@
 // One shared town. It keeps nothing about the players: who is here is written on the open connections, so it can sleep while nobody moves.
 import { DurableObject } from 'cloudflare:workers';
+import { emotes } from '../../src/game/content.js';
 import { calls, MOST, tidy } from '../../src/game/together.js';
 
 const KEEP = 24 * 3600e3, BIG = 2048, GONE = 150e3, FAST = 25; // an empty town closes after a day; a silent connection counts as gone; messages in one second
@@ -31,6 +32,7 @@ export class Street extends DurableObject {
     }
     if (m.t === 'go') { const next = { ...p, ...tidy({ ...p, ...m }), at: now, since: now }; ws.serializeAttachment(next); this.tell({ t: 'go', who: this.show(next) }, ws); }
     else if (m.t === 'call' && Number.isInteger(m.n) && calls[m.n]) this.tell({ t: 'call', id: p.id, n: m.n }, ws);
+    else if (m.t === 'emote' && typeof m.e === 'string' && Object.hasOwn(emotes, m.e)) this.tell({ t: 'emote', id: p.id, e: m.e }, ws); // shortcut: nobody checks who bought it, do that when emotes are worth something
     else if (m.t === 'duel' && (m.code === null || /^[A-Z2-9]{5}$/.test(m.code))) this.tell({ t: 'duel', id: p.id, code: m.code, on: m.on === true }, ws);
   }
   show({ id, name, x, dir, left, ride, look, at }) { return { id, name, x, dir, left, ride, look, ago: Date.now() - at }; }

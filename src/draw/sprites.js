@@ -27,7 +27,7 @@ const HEAD = [
 const BODY = ['...TTTTTT...', '..TTTTTTTT..', '..TtTTTTtT..', '..StTTTTtS..', '..StTTTTtS..', '...tTTTTt...', '...DDDDDD...'];
 const LEGS = [['...DD..DD...', '...DD..DD...', '...BB..BB...'], ['..DDD..DDD..', '..DD....DD..', '.BB.....BB..'], ['....DDDD....', '....DDDD....', '....BBBB....']];
 // Shirt patterns: the colour at column i of row j
-const cloth = {
+export const cloth = {
   stripes: (i, j, T) => j % 2 ? P.white : T, football: i => i % 4 < 2 ? P.yellow : P.ink, batik: (i, j) => (i * 3 + j * 5) % 7 < 2 ? P.yellow : (i + j) % 3 ? '#7a2a6a' : '#c0467e',
   hoodie: (i, j) => j === 3 && i > 3 && i < 8 ? P.leaf : j < 1 ? '#5a5f8c' : '#3a3f66', suit: (i, j) => i === 5 || i === 6 ? j && j < 4 ? P.red : P.white : '#23233b', gold: (i, j) => (i * 2 + j * 3) % 7 ? '#ffc531' : '#fff6cf',
 };
@@ -38,12 +38,13 @@ export const hatArt = { // rows, then how far above the ground the first row is
   straw: [['....YYYY....', '...YYYYYY...', '...RRRRRR...', 'yYyYyYyYyYyY'], 23], headset: [['...KKKKKK...', '..K......K..', '..K.........', '.RR.........', '.RR.........', '.RR.........', '..K.........', '...KKKK.....'], 21], flower: [['..R.R.......', '.RRYRR......', '..RRR.......', '...L........'], 18],
 };
 const HATS = { R: P.red, r: P.redD, Y: P.yellow, y: P.yellowD, W: P.white, w: P.greyL, K: P.ink, E: P.white, B: P.blue, b: P.glass, L: P.leaf };
-export function person(c, look, x, y, { frame = 0, flip = false, seat = false } = {}) { // x is the middle, y is the ground
+export function person(c, look, x, y, { frame = 0, flip = false, seat = false, bare = false } = {}) { // x is the middle, y is the ground; `bare` leaves out the hands for an emote
   const [T, t] = shirts[look.shirt] ?? shirts[0], hair = look.hair ?? 0;
   const pal = { S: skins[look.skin] ?? skins[1], H: '#2a1d28', V: T, K: '#23233b', E: P.ink, T: hair === 2 ? P.white : T, t: hair === 2 ? P.greyL : t, D: '#3a3f66', B: '#23233b' };
   const rows = [...HEAD[hair], ...BODY, ...(seat ? [] : LEGS[frame])];
   if (hair === 2) { rows[10] = '..VVVVVVVV..'; }
   if (hair === 1) { rows[10] = '.HHTTTTTT...'; rows[11] = '.HTTTTTTTT..'; }
+  if (bare) for (let j = 10; j < 17; j++) rows[j] = rows[j].replace(/S/g, '.');
   grid(c, rows, pal, x - 6, y - 20, flip);
   const pat = cloth[look.outfit]; if (pat) for (let j = 0; j < 6; j++) { const row = rows[10 + j]; for (let i = 0; i < 12; i++) if (row[i] === 'T' || row[i] === 't') rect(c, Math.round(x) - 6 + (flip ? 11 - i : i), Math.round(y) - 10 + j, 1, 1, pat(i, j, T)); }
   const hat = hatArt[look.hat]; if (hat) grid(c, hat[0], HATS, x - 6, y - hat[1], flip);

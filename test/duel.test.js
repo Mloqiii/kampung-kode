@@ -24,7 +24,9 @@ import { runSql } from '../src/engines/sql.js';
 import { pieces } from '../src/engines/regex.js';
 import { testOf, webGoals, wrap } from '../src/engines/web.js';
 import { makeMachine, run } from '../src/engines/shell.js';
-import { act, newGame } from '../src/game/rules.js';
+import { act, canEmote, newGame } from '../src/game/rules.js';
+import { emotes } from '../src/game/content.js';
+import { effects } from '../src/sound/sound.js';
 import { load } from '../src/game/save.js';
 import { unpack } from '../src/game/arrive.js';
 import { mayPaste, remember } from '../src/ui/nopaste.js';
@@ -119,8 +121,14 @@ test('prizes: paid once, only real items, kept in the save', () => {
   const s = newGame({ name: 'A' }), prize = { id: 7, money: 150, xp: 60, item: 'gladiator' }, { state: a, news } = act(s, { type: 'duelPrize', prize }), gifts = news.reduce((t, x) => t + (x.gift ?? 0), 0);
   assert.equal(a.money, s.money + 150 + gifts); assert.equal(a.xp, s.xp + 60); assert.ok(a.hats.includes('gladiator')); const b = act(a, { type: 'duelPrize', prize }).state; assert.equal(b.money, a.money);
   const c = act(a, { type: 'duelPrize', prize: { id: 8, money: 0, xp: 0, item: 'crown' } }).state; assert.deepEqual(c.hats, a.hats); for (const bad of [null, {}, { id: 9, money: 1e9, xp: 0 }, { id: 9, money: -5, xp: 0 }]) assert.throws(() => act(s, { type: 'duelPrize', prize: bad }));
-  for (const [kind, id] of [['hat', 'gladiator'], ['outfit', 'champion'], ['thing', 'cup']]) assert.throws(() => act({ ...a, money: 1e6, hats: ['none'] }, { type: 'buy', kind, id }), /colosseum|room|house/i);
+  for (const [kind, id] of [['hat', 'gladiator'], ['outfit', 'champion'], ['thing', 'cup'], ['emote', 'keris']]) assert.throws(() => act({ ...a, money: 1e6, hats: ['none'] }, { type: 'buy', kind, id }), /colosseum|room|house/i);
   assert.deepEqual(load({ getItem: () => JSON.stringify(a) }).prizes, [7]);
+});
+test('emotes: 13 free, 4 to buy, 3 to win, and they stay in the save', () => {
+  const s = { ...newGame({ name: 'A' }), money: 500 }, ids = Object.keys(emotes), count = f => ids.filter(id => f(emotes[id])).length; assert.deepEqual([count(e => e.free), count(e => e.price), count(e => e.won)], [13, 4, 3]); for (const id of ids) assert.ok(effects.includes(emotes[id].sound), id);
+  assert.ok(canEmote(s, 'wave')); assert.equal(canEmote(s, 'sepak'), false); assert.equal(canEmote(s, 'toString'), false); const a = act(s, { type: 'buy', kind: 'emote', id: 'sepak' }).state; assert.equal(a.money, 380); assert.ok(canEmote(a, 'sepak'));
+  for (const id of ['wave', 'sepak', 'petir', 'duit', 'x']) assert.throws(() => act(a, { type: 'buy', kind: 'emote', id })); const b = act(a, { type: 'duelPrize', prize: { id: 4, money: 0, xp: 0, item: 'harimau' } }).state;
+  assert.deepEqual(load({ getItem: () => JSON.stringify(b) }).emotes, ['sepak', 'harimau']); const { emotes: _, ...old } = s; assert.deepEqual(load({ getItem: () => JSON.stringify({ ...old, emotes: undefined }) }).emotes, []); assert.throws(() => act(b, { type: 'use', kind: 'emote', id: 'sepak' }));
 });
 test('pasting: my own text yes, text from outside no', () => { assert.equal(mayPaste('print(1)'), false); remember('for x in a:\n  y'); assert.equal(mayPaste('for x in a:\r\n  y\r\n'), true); assert.equal(mayPaste('something else'), false); assert.equal(mayPaste(''), false); remember(''); assert.equal(mayPaste('for x in a:\n  y'), true); });
 test('moving from the old address: a real game comes along, anything else does not', () => {

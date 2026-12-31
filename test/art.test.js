@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clientLook, clientPet, dishes, foods, monsters, outfits, shops, hats, homes, items, friends, things, vehicles } from '../src/game/content.js';
+import { clientLook, clientPet, dishes, EMOTE, emotes, foods, monsters, outfits, shops, hats, homes, items, friends, things, vehicles } from '../src/game/content.js';
 import { food, hatArt, thing, thingSize, vehicle } from '../src/draw/sprites.js';
+import { emote, emoteIds } from '../src/draw/emotes.js';
 import { jobs } from '../src/jobs/index.js';
 import { monster } from '../src/draw/monsters.js';
 import { item, shopArt } from '../src/draw/items.js';
@@ -20,6 +21,7 @@ test('everything in the game has a picture that draws without errors', () => {
   for (const m of monsters) for (const t of [0, 0.7, 3.3]) monster[m.id](c, 40, 70, t);
   for (const id of Object.keys(homes)) for (const lit of [true, false]) homeDraw[id](c, 0, 90, lit);
   for (const id of Object.keys(hats)) assert.ok(id === 'none' || hatArt[id], id);
+  assert.deepEqual(emoteIds, Object.keys(emotes)); for (const id of emoteIds) for (let t = 0; t < EMOTE; t += 0.13) emote(c, id, { skin: 1, hair: 2, shirt: 1, outfit: t > 2 ? 'batik' : 'plain' }, 22, 44, t, t > 2);
   for (const id of Object.keys(vehicles)) if (id !== 'walk') vehicle(c, id, 0, 0, {});
   for (const [id, t] of Object.entries(things)) if (t.where === 'pet') { assert.ok(petNames.includes(id), id); for (const f of [0, 1]) pet(c, id, 0, 0, f); } else { assert.equal(thingSize[id]?.length, 2, id); thing[id](c, 0, 0, 1); }
   for (const home of Object.keys(homes)) for (const draw of [drawRoom, drawLiving]) draw(c, { ...newGame(), home, things: Object.keys(things), caught: { naga: 1, keli: 2 } }, 'night', 2);
