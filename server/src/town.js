@@ -19,7 +19,7 @@ export class Town extends DurableObject {
       CREATE TABLE IF NOT EXISTS prizes (id INTEGER PRIMARY KEY AUTOINCREMENT, player INTEGER NOT NULL, day TEXT NOT NULL, won INTEGER NOT NULL, money INTEGER NOT NULL, xp INTEGER NOT NULL, item TEXT, taken INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS seen (player INTEGER NOT NULL, question TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player, question)) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS duels_day ON duels (day, winner); CREATE INDEX IF NOT EXISTS prizes_player ON prizes (player, taken);`);
-    if (!this.rows("SELECT 1 FROM pragma_table_info('duels') WHERE name = 'c'").length) this.sql.exec('ALTER TABLE duels ADD COLUMN c INTEGER'); // the third player came later
+    for (const x of ['c', 'd']) if (!this.rows("SELECT 1 FROM pragma_table_info('duels') WHERE name = ?", x).length) this.sql.exec(`ALTER TABLE duels ADD COLUMN ${x} INTEGER`); // the third and fourth player came later
   }
   rows(q, ...v) { return this.sql.exec(q, ...v).toArray(); }
 
@@ -35,7 +35,7 @@ export class Town extends DurableObject {
   async who(nick, secret) { const h = await hash(plain(secret)); return this.rows('SELECT id, nick FROM players WHERE nick = ? AND hash = ?', String(nick ?? ''), h)[0] ?? null; }
   async me(nick, secret) {
     const p = await this.who(nick, secret); if (!p) return null; const today = day(Date.now());
-    return { nick: p.nick, wins: this.wins(p.id), duels: this.rows('SELECT COUNT(*) AS n FROM duels WHERE ? IN (a, b, c)', p.id)[0].n, paidLeft: Math.max(0, PAID - this.paid(p.id, today)), prizes: this.rows('SELECT id, won, money, xp, item FROM prizes WHERE player = ? AND taken = 0 ORDER BY id LIMIT 50', p.id) };
+    return { nick: p.nick, wins: this.wins(p.id), duels: this.rows('SELECT COUNT(*) AS n FROM duels WHERE ? IN (a, b, c, d)', p.id)[0].n, paidLeft: Math.max(0, PAID - this.paid(p.id, today)), prizes: this.rows('SELECT id, won, money, xp, item FROM prizes WHERE player = ? AND taken = 0 ORDER BY id LIMIT 50', p.id) };
   }
   async take(nick, secret, ids) { const p = await this.who(nick, secret); if (!p) return null; for (const id of (Array.isArray(ids) ? ids : []).slice(0, 50)) if (Number.isInteger(id)) this.sql.exec('UPDATE prizes SET taken = 1 WHERE id = ? AND player = ?', id, p.id); return {}; }
   wins(id) { return this.rows('SELECT COUNT(*) AS n FROM duels WHERE winner = ? AND counts = 1', id)[0].n; }
@@ -55,10 +55,10 @@ export class Town extends DurableObject {
   // `key` names one duel, so a repeated call never pays twice. `left` has the players who left; they get nothing.
   record(key, ids, winner, skill, left) {
     const old = this.rows('SELECT 1 FROM duels WHERE key = ?', key).length; if (old) return;
-    const today = day(Date.now()), [a, b, c = null] = ids;
-    const counts = winner !== null && ids.some(id => id !== winner && !this.rows('SELECT 1 FROM duels WHERE winner = ? AND ? IN (a, b, c) AND day = ? AND counts = 1', winner, id, today).length); // somebody they did not beat yet today
+    const today = day(Date.now()), [a, b, c = null, d = null] = ids;
+    const counts = winner !== null && ids.some(id => id !== winner && !this.rows('SELECT 1 FROM duels WHERE winner = ? AND ? IN (a, b, c, d) AND day = ? AND counts = 1', winner, id, today).length); // somebody they did not beat yet today
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('INSERT INTO duels (key, a, b, c, winner, skill, day, counts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', key, a, b, c, winner, skill, today, counts ? 1 : 0);
+      this.sql.exec('INSERT INTO duels (key, a, b, c, d, winner, skill, day, counts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', key, a, b, c, d, winner, skill, today, counts ? 1 : 0);
       for (const id of ids) {
         const won = winner === id, [money, xp] = this.paid(id, today) < PAID && !left.includes(id) ? PRIZES[winner === null ? 'draw' : won ? 'won' : 'lost'] : [0, 0];
         const item = won ? ITEMS.find(([n, x]) => this.wins(id) >= n && !this.rows('SELECT 1 FROM prizes WHERE player = ? AND item = ?', id, x).length)?.[1] ?? null : null;

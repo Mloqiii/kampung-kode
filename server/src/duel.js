@@ -2,7 +2,7 @@
 import { build } from './bank/index.js';
 
 export const SECTIONS = [{ name: 'Multiple choice', count: 5, points: 10, seconds: 120 }, { name: 'Scenario', count: 1, points: 60, seconds: 300 }, { name: 'Logic', count: 3, points: 20, seconds: 180 }];
-export const MOST = 3, READ = 5000, GRACE = 30000; // time to read what comes next, and to come back after a lost connection
+export const MOST = 4, READ = 5000, GRACE = 30000; // time to read what comes next, and to come back after a lost connection
 
 export const newDuel = code => ({ code, phase: 'lobby', section: 0, until: null, began: null, skill: null, round: 0, players: [], result: null });
 export const playerOf = (s, id) => s.players.find(p => p.id === id);
@@ -18,7 +18,7 @@ export function join(s, { id, name, look, known }) { // says why somebody cannot
   return null;
 }
 export const shared = s => { const [a, ...more] = here(s); return more.length ? a.known.filter(k => more.every(p => p.known.includes(k))) : []; };
-export const canStart = s => !busy(s) && here(s).every(p => p.ready) && shared(s).length > 0; // two or three players, and everybody who is here
+export const canStart = s => !busy(s) && here(s).every(p => p.ready) && shared(s).length > 0; // two or more players, and everybody who is here
 export const hasPlace = s => !busy(s) && here(s).length < MOST;
 
 // `ids` has the question ids of the three sections. All players get the same questions, with their own numbers and order.
