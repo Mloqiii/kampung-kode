@@ -20,6 +20,8 @@ export const icons = {
   gear: ['....sSSs....', '.ss.SSSS.ss.', '.sSSSSSSSSs.', '..SSSSSSSS..', 'sSSSKKKKSSSs', 'SSSSK..KSSSS', 'SSSSK..KSSSS', 'sSSSKKKKSSSs', '..SSSSSSSS..', '.sSSSSSSSSs.', '.ss.SSSS.ss.', '....sSSs....'],
   data: ['............', '..........G.', '.........GG.', '........G.G.', '..K....G....', '..K.G.G.BB..', '..K.GG..BB..', '..K.YY..BB..', '..K.YY..BB..', '..KKKKKKKK..', '............', '............'],
   bus: ['............', '.RRRRRRRRRR.', '.RbbRbbRbbR.', '.RbbRbbRbbR.', '.RbbRbbRbbR.', '.RRRRRRRRRR.', '.RYYYYYYYYR.', '.RRRRRRRRRR.', '..KK....KK..', '..KK....KK..', '............', '............'],
+  menu: ['............', '............', '.KKKKKKKKKK.', '.KKKKKKKKKK.', '............', '.KKKKKKKKKK.', '.KKKKKKKKKK.', '............', '.KKKKKKKKKK.', '.KKKKKKKKKK.', '............', '............'],
+  full: ['............', '.KKKK..KKKK.', '.KK......KK.', '.K.K....K.K.', '.K........K.', '............', '............', '.K........K.', '.K.K....K.K.', '.KK......KK.', '.KKKK..KKKK.', '............'],
   case: ['...KKKK.....', '..KbbbbK....', '.KbWWbbbK...', '.KbWbbbbK...', '.KbbbbbbK...', '.KbbbbbbK...', '..KbbbbK....', '...KKKKdd...', '.......ddd..', '........ddd.', '.........dd.', '............'],
   biz: ['............', '.RWRWRWRWRW.', '.RWRWRWRWRW.', '.R.W.R.W.R..', '.wwwwwwwwww.', '.wYYYwwdddw.', '.wYYYwwdddw.', '.wYYYwwdddw.', '.wwwwwwdddw.', '.wwwwwwdddw.', '.dddddddddd.', '............'],
 };

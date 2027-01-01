@@ -2,6 +2,7 @@
 // shortcut: one object for the whole town, split it when hundreds of people play at the same time
 import { DurableObject } from 'cloudflare:workers';
 import * as cup from './cup.js';
+import * as pals from './pals.js';
 
 const PAID = 3, NEW = 40, ROUNDS = { team: 2, raid: 3 }; // paid duels for one player a day, and new players in one hour
 export const PRIZES = { won: [150, 60], lost: [50, 20], draw: [100, 40] };
@@ -24,7 +25,7 @@ export class Town extends DurableObject {
       CREATE TABLE IF NOT EXISTS crews (key TEXT PRIMARY KEY, kind TEXT NOT NULL, day TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS weeks (week TEXT PRIMARY KEY, ids TEXT NOT NULL, paid INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS cups (week TEXT NOT NULL, player INTEGER NOT NULL, run TEXT NOT NULL, score INTEGER NOT NULL, ms INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (week, player)) WITHOUT ROWID;
-      CREATE INDEX IF NOT EXISTS duels_day ON duels (day, winner); CREATE INDEX IF NOT EXISTS prizes_player ON prizes (player, taken);`);
+      CREATE INDEX IF NOT EXISTS duels_day ON duels (day, winner); CREATE INDEX IF NOT EXISTS prizes_player ON prizes (player, taken);${pals.TABLES}`);
     for (const x of ['c', 'd']) if (!this.rows("SELECT 1 FROM pragma_table_info('duels') WHERE name = ?", x).length) this.sql.exec(`ALTER TABLE duels ADD COLUMN ${x} INTEGER`); // the third and fourth player came later
     if (!this.rows("SELECT 1 FROM pragma_table_info('prizes') WHERE name = 'kind'").length) this.sql.exec("ALTER TABLE prizes ADD COLUMN kind TEXT NOT NULL DEFAULT 'duel'"); // so did the other ways to win
   }
@@ -82,6 +83,8 @@ export class Town extends DurableObject {
       this.sql.exec('UPDATE weeks SET paid = 1 WHERE week = ?', w.week);
     });
   }
+  async pals(nick, secret, b) { const p = await this.who(nick, secret); return p && pals.sync(this, p.id, b, Date.now()); }
+  async visit(nick, secret, b) { const p = await this.who(nick, secret); return p && pals.visit(this, p, b, Date.now(), day(Date.now())); }
   board() {
     const top = since => this.rows('SELECT p.nick, COUNT(*) AS wins FROM duels d JOIN players p ON p.id = d.winner WHERE d.counts = 1 AND d.day >= ? GROUP BY p.id ORDER BY wins DESC, MAX(d.day), p.nick LIMIT 20', since);
     return { week: top(monday(Date.now())), all: top('') };

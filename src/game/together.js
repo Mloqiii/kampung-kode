@@ -15,5 +15,5 @@ export const inside = x => Math.max(EDGE, Math.min(WIDTH - EDGE, x));
 export const walkable = (x, near) => { const t = townAt(near); return Math.max(t.from + EDGE, Math.min(t.to - EDGE, x)); };
 export const face = l => ({ skin: num(l?.skin, 3), hair: num(l?.hair, 4), shirt: num(l?.shirt, 5), hat: own(hats, l?.hat, 'none'), outfit: own(outfits, l?.outfit, 'plain') });
 // Whatever another computer says becomes something that can be drawn.
-export const tidy = m => ({ x: Number.isFinite(m.x) ? Math.round(inside(m.x)) : 160, dir: Math.sign(m.dir) || 0, left: m.left === true, ride: own(vehicles, m.ride, 'walk'), look: face(m.look) });
+export const tidy = m => ({ x: Number.isFinite(m.x) ? Math.round(inside(m.x)) : 160, dir: Math.sign(m.dir) || 0, left: m.left === true, ride: own(vehicles, m.ride, 'walk'), look: face(m.look), sit: m.sit === true }); // `sit`: at the lepak table in the kopitiam
 export const where = (p, ms) => inside(p.x + p.dir * SPEED * vehicles[p.ride].speed * Math.max(0, ms) / 1000);

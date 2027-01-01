@@ -6,7 +6,7 @@ import { vehicles } from '../src/game/content.js';
 
 test('strange messages become a normal player', () => {
   for (const m of [{}, { x: 'a', dir: {}, left: 1, ride: '__proto__', look: null }, { x: NaN, dir: NaN, ride: 'constructor', look: { skin: 99, hat: 'toString' } }, { x: Infinity, dir: '<b>' }])
-    assert.deepEqual(tidy(m), { x: 160, dir: 0, left: false, ride: 'walk', look: { skin: 0, hair: 0, shirt: 0, hat: 'none', outfit: 'plain' } });
+    assert.deepEqual(tidy(m), { x: 160, dir: 0, left: false, ride: 'walk', look: { skin: 0, hair: 0, shirt: 0, hat: 'none', outfit: 'plain' }, sit: false });
   assert.equal(tidy({ x: 1e9 }).x, WIDTH - EDGE); assert.equal(tidy({ x: -5 }).x, EDGE); assert.equal(tidy({ dir: -7 }).dir, -1);
   assert.equal(face({ hat: 'gladiator' }).hat, 'gladiator');
 });

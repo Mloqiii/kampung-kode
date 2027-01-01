@@ -27,6 +27,8 @@ import { Duel } from './ui/duel.js';
 import { Crew } from './ui/crew.js';
 import { Together } from './ui/together.js';
 import { SPEED, walkable } from './game/together.js';
+import { isApp, isFull, onFull, toggleFull } from './ui/full.js';
+import { storyOf } from './jobs/stories.js';
 import { noPaste } from './ui/nopaste.js';
 import { Sound } from './sound/sound.js';
 import { songs } from './sound/songs.js';
@@ -86,6 +88,10 @@ function dispatch(action) {
       toast(`Sedap! You had <b>${n.name}</b>.${state.energy > energy ? ` +${state.energy - energy} energy.` : ''}`, 'good');
       if (calm.matches) beep('eat'); else meal(front(), { id: action.id, name: n.name, look: lookOf(state), from: energy, to: state.energy, max: fullEnergy(state), sound: beep });
     }
+    if (n.type === 'watered') { beep('splash'); toast(n.name ? `<b>${esc(n.from)}</b> watered your garden. ${n.name} grew one step!` : `<b>${esc(n.from)}</b> came to water your garden.`, 'badge'); }
+    if (n.type === 'sticker') { beep('badge'); toast(`<b>${esc(n.from)}</b> left a sticker in your guest book!`, 'badge'); }
+    if (n.type === 'sip') toast(`Sedap! +${state.energy - energy} energy.`, 'good');
+    if (n.type === 'tale' && n.end) beep('promoted');
     if (n.type === 'quest') { beep('quest'); toast(`<b>Town board: ${n.text}.</b> +${rm(n.gift)} and 1 ticket`, 'badge'); }
     if (n.type === 'heart') { beep('heart'); toast(`<b>${'♥'.repeat(n.hearts)} You and ${friends[n.id].name} are closer.</b> +${rm(n.gift)}${n.hat ? ` and a present: ${n.hat}!` : ''}`, 'badge'); }
     if (n.type === 'gave') { beep('heart'); toast(n.loved ? `<b>${friends[n.id].name} loves it!</b>` : `${friends[n.id].name} says thank you.`, 'good'); }
@@ -106,13 +112,14 @@ const openJobs = () => jobs.filter(j => isOpen(state, j) && !state.done[j.id]);
 function back() { if (!page) street.focus(); else if (!panel.open) show(page); } // after a job or a game: the list behind it, or the street
 const work = new Work($('#work'), {
   get state() { return state; }, do: dispatch, sound: beep, work: startJob, paint,
-  nextJob: j => j.chapter ? mystery[j.chapter] : j.town ? data.find(x => isOpen(state, x) && !state.done[x.id]) : openJobs().sort((a, b) => isDaily(state, b.id) - isDaily(state, a.id) || (a.skill === j.skill) - (b.skill === j.skill) || a.tier - b.tier).find(x => x.skill !== j.skill) ?? openJobs()[0],
+  nextJob: j => j.who ? storyOf(j.who).find(x => isOpen(state, x) && !state.done[x.id]) : j.chapter ? mystery[j.chapter] : j.town ? data.find(x => isOpen(state, x) && !state.done[x.id]) : openJobs().sort((a, b) => isDaily(state, b.id) - isDaily(state, a.id) || (a.skill === j.skill) - (b.skill === j.skill) || a.tier - b.tier).find(x => x.skill !== j.skill) ?? openJobs()[0],
   closed: back,
 });
 const play = new Play($('#play'), { get state() { return state; }, do: dispatch, sound: beep, paint, closed: back });
 const duel = new Duel($('#duel'), { get state() { return state; }, store, do: dispatch, sound: beep, paint, closed: () => street.focus(), made: (code, on) => together.invite(code, on) });
-const together = new Together($('#visit'), $('#friends'), $('#names'), { get state() { return state; }, world, store, sound: beep, toast, closed: () => street.focus(), me: () => duel.me, signUp: then => duel.open(then), duel: (code, kind) => { if (kind === 'team' || kind === 'raid') { show(kind); crew.enter(code, kind); } else { show('duel'); duel.enter(code); } } });
+const together = new Together($('#visit'), $('#friends'), $('#names'), { get state() { return state; }, world, store, sound: beep, toast, closed: () => street.focus(), playing: () => playing, do: dispatch, paint, lepak, me: () => duel.me, signUp: then => duel.open(then), duel: (code, kind) => { if (kind === 'team' || kind === 'raid') { show(kind); crew.enter(code, kind); } else { show('duel'); duel.enter(code); } } });
 const crew = new Crew($('#crew'), { get state() { return state; }, sound: beep, paint, closed: () => street.focus(), made: (code, on, kind) => together.invite(code, on, kind), me: () => duel.me, signUp: then => duel.open(then), collect: me => duel.collect(me) });
+function lepak() { if (panel.open) panel.close(); world.x = places.find(p => p.id === 'food').x; goal = null; together.table(); }
 let warned = 0;
 noPaste(document, () => { if (Date.now() - warned < 3000) return; warned = Date.now(); beep('no'); toast('<b>Type it yourself.</b> Text from outside the game cannot be pasted here.', 'bad'); });
 function startJob(id) {
@@ -193,14 +200,20 @@ const styler = (name, button) => `<form id="styler"><canvas data-art="look" data
   ${[['skin', 'Skin', skins.map((c, i) => [`Tone ${i + 1}`, c])], ['hair', 'Hair', hairNames.map(n => [n])], ['shirt', 'Shirt', shirts.map((c, i) => [['Blue', 'Red', 'Green', 'Yellow', 'Purple', 'Pink'][i], c[0]])]].map(([k, t, os]) => `<fieldset><legend>${t}</legend>${os.map(([n, col], i) => `<label class="${col ? 'dot' : 'opt'}"><input type="radio" name="${k}" value="${i}" ${look[k] === i ? 'checked' : ''}><span ${col ? `style="background:${col}"` : ''}>${col ? `<i class="sr">${n}</i>` : n}</span></label>`).join('')}</fieldset>`).join('')}
   <button class="big">${button}</button></div></form>`;
 function title() {
-  playing = false; $('#title').hidden = false; $('#hud').hidden = $('#nav').hidden = $('#sign').hidden = $('#goals').hidden = true;
-  $('#title').innerHTML = `<h1>${svg(full)}</h1><p>Learn eleven coding languages with real jobs. Earn ringgit, fight bugs, and build a good life in a small Malaysian town.</p><div class="menu">${state ? `<button class="big" data-continue>Continue as ${esc(state.name)}</button><button data-new>New game</button>` : '<button class="big" data-new>Start playing</button>'}</div>`;
+  playing = false; $('#title').hidden = false; $('#hud').hidden = $('#nav').hidden = $('#sign').hidden = $('#goals').hidden = $('#friends').hidden = $('#names').hidden = true;
+  $('#title').innerHTML = `<h1>${svg(full)}</h1><p>Learn eleven coding languages with real jobs. Earn ringgit, fight bugs, and build a good life in a small Malaysian town.</p><div class="menu">${state ? `<button class="big" data-continue>Continue as ${esc(state.name)}</button><button data-new>New game</button>` : '<button class="big" data-new>Start playing</button>'}${isApp() ? '' : `<button data-full>${isFull() ? 'Leave full screen' : 'Full screen'}</button>`}</div>`;
 }
+async function goFull() { // the button says what comes next, so draw it again
+  if (await toggleFull()) return;
+  page = null; panel.innerHTML = panels.iphone(); paint(panel); if (!panel.open) panel.showModal();
+}
+onFull(() => { if (playing) render(); else { const had = document.activeElement?.matches('[data-full]'); title(); if (had) $('#title [data-full]')?.focus(); } });
+function quit() { if (panel.open) panel.close(); together.pals.sync({ off: true }); keys.clear(); goal = null; world.emote = null; title(); together.leave(); $('#title button').focus(); toast(stale ? 'This browser does not save your game! Continue, and use Save to a file in Settings.' : 'Your game is saved. You can close this page now.', stale ? 'bad' : 'good'); }
 const slots = { home: 'Home', food: 'Eat', jobs: 'Work', arcade: 'Play', tower: 'Tower', shop: 'Shop', bag: 'Bag', map: 'Map' };
 function begin() {
   playing = true; page = null; $('#title').hidden = true; $('#hud').hidden = $('#nav').hidden = $('#goals').hidden = $('#friends').hidden = $('#names').hidden = false;
   $('#nav').innerHTML = Object.entries(slots).map(([id, name], i) => `<button data-open="${id}" aria-keyshortcuts="${i + 1}">${pic(id)}<span>${name}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join(''); paint($('#nav'));
-  world.x = 160; dispatch({ type: 'visit', date: localDate() }); street.focus();
+  world.x = 160; dispatch({ type: 'visit', date: localDate() }); street.focus(); together.pals.sync();
 }
 function creator(first) {
   page = null; look = { ...(first ? { skin: 1, hair: 0, shirt: 0 } : state.look) };
@@ -226,6 +239,10 @@ document.addEventListener('click', e => {
   else if (d.emote) perform(d.emote);
   else if (d.ride) { world.x = places.find(p => p.id === d.ride).x; goal = null; page = null; panel.close(); beep('bus'); document.body.classList.remove('travel'); void document.body.offsetWidth; document.body.classList.add('travel'); }
   else if (d.open) show(d.open);
+  else if ('full' in d) goFull();
+  else if ('quit' in d) quit();
+  else if ('lepak' in d && b.closest('#panel')) lepak();
+  else if ('friends' in d && b.closest('#panel')) { panel.close(); together.open(); }
   else if (d.job) startJob(d.job);
   else if (d.game) play.open(d.game);
   else if (d.fish && b.closest('#panel')) play.fish();
@@ -256,6 +273,9 @@ addEventListener('keydown', e => {
   if (!playing || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (dirs[e.key]) { keys.add(dirs[e.key]); goal = null; e.preventDefault(); }
   else if (['Enter', ' ', 'e', 'E', 'ArrowUp'].includes(e.key) && e.target === street) { const p = near(); if (p) { e.preventDefault(); enter(p.id); } }
+  else if (e.repeat) return; // a key that is held down must not open what it just closed
+  else if (e.key === 'Escape') { e.preventDefault(); show('menu'); }
+  else if (e.key === 'f' || e.key === 'F') goFull();
   else if (e.key === 'q' || e.key === 'Q') show('emotes');
   else if (/^[1-8]$/.test(e.key)) show(Object.keys(slots)[e.key - 1]);
 });
@@ -280,7 +300,8 @@ function frame(ms) {
   if (playing) together.tell(); const others = playing ? together.others(dt) : []; world.draw(s, t, eventOf(s), calm.matches, others); together.label(others);
   if (playing) { const p = near(), sign = $('#sign'), text = !p ? '' : p.id === 'dig' ? 'Something shines here: press Enter or tap to dig' : p.person ? `${p.person.name}: “${p.person.lines[0]}” Press Enter or tap to talk` : `${p.name}: press Enter or tap to go in`; if (sign.textContent !== text) sign.textContent = text; sign.hidden = !text || panel.open; }
   if (panel.open && page === 'emotes' && !calm.matches) for (const c of panel.querySelectorAll('[data-art=emote]')) { const k = c.getContext('2d'); k.clearRect(0, 0, 44, 48); emoteArt(k, c.dataset.id, t % EMOTE); }
-  for (const [q, draw] of [['#room', drawRoom], ['#living', drawLiving]]) { const room = $(q); if (room) { if (room.width !== ROOM[0]) [room.width, room.height] = ROOM; draw(room.getContext('2d'), s, phaseOf(s), calm.matches ? 0 : t); } }
+  together.drawTable(t);
+  for (const [q, draw, who] of [['#room', drawRoom, s], ['#living', drawLiving, s], ['#their-room', drawRoom, together.pals.there], ['#their-living', drawLiving, together.pals.there]]) { const room = who && $(q); if (room) { if (room.width !== ROOM[0]) [room.width, room.height] = ROOM; draw(room.getContext('2d'), who, phaseOf(s), calm.matches ? 0 : t); } }
 }
 new ResizeObserver(() => { world.resize(); placeGoals(); }).observe(street);
 world.resize(); title(); requestAnimationFrame(frame);

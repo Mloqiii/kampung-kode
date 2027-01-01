@@ -1,0 +1,12 @@
+{
+  "name": "Wau Code",
+  "short_name": "Wau Code",
+  "description": "Learn to code in a pixel town",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#20204a",
+  "theme_color": "#20204a",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

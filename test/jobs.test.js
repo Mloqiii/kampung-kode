@@ -6,6 +6,8 @@ import { loadPyodide } from 'pyodide';
 import { goalsDone, jobs, jobById, newMachine } from '../src/jobs/index.js';
 import { mystery } from '../src/jobs/mystery.js';
 import { data } from '../src/jobs/data.js';
+import { stories, storyJobs } from '../src/jobs/stories.js';
+import { clientLook, friends } from '../src/game/content.js';
 import { partOf, projects, ready } from '../src/jobs/projects.js';
 import { sqlSets } from '../src/jobs/sql.js';
 import { run } from '../src/engines/shell.js';
@@ -38,10 +40,11 @@ test('jobs are complete and spread over skills and tiers', () => {
   assert.equal(new Set(jobs.map(j => j.id)).size, 168);
   for (const s of ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua', 'ts', 'c', 'regex', 'java']) for (const t of [1, 2, 3, 4, 5]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, t < 5 ? (t === 2 || t === 3 ? 4 : 3) : ['ts', 'c', 'regex', 'java'].includes(s) ? 0 : 2);
   assert.deepEqual([1, 2, 3].map(t => data.filter(j => j.tier === t).length), [4, 4, 4]);
-  for (const j of [...jobs, ...mystery, ...data]) { assert.equal(j.hints.length, 3, j.id); assert.ok(j.learn && j.example && j.brief && j.client, j.id); }
+  assert.deepEqual(Object.keys(stories).sort(), Object.keys(friends).sort()); assert.equal(storyJobs.length, 33); for (const j of storyJobs) { assert.ok(j.after, j.id); assert.equal(clientLook(j.client), friends[j.who].look, j.id); }
+  for (const j of [...jobs, ...mystery, ...data, ...storyJobs]) { assert.equal(j.hints.length, 3, j.id); assert.ok(j.learn && j.example && j.brief && j.client, j.id); }
 });
 
-for (const j of [...jobs, ...mystery, ...data]) if (j.skill !== 'java') test(`${j.id} ${j.title}: sample answer passes, doing nothing fails`, async () => {
+for (const j of [...jobs, ...mystery, ...data, ...storyJobs]) if (j.skill !== 'java') test(`${j.id} ${j.title}: sample answer passes, doing nothing fails`, async () => {
   if (j.skill === 'sql') {
     const r = checkSql(SQL, j, sqlSets, j.solution); assert.ok(r.ok, r.why);
     assert.equal(checkSql(SQL, j, sqlSets, 'SELECT 1;').ok, false);

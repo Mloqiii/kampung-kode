@@ -1,6 +1,7 @@
 import { jobs, skills } from '../jobs/index.js';
 import { mystery } from '../jobs/mystery.js';
 import { data } from '../jobs/data.js';
+import { stories, storyOf } from '../jobs/stories.js';
 // Everything that can be bought, eaten, reached or happen. Prices are in ringgit.
 export const tiers = {
   1: { name: 'Beginner', pay: 60, xp: 10, energy: 8 },
@@ -278,6 +279,7 @@ export const events = {
 
 const n = o => Object.keys(o).length;
 const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+const tales = s => Object.keys(stories).filter(id => storyOf(id).every(j => s.done[j.id])).length;
 const pals = (s, level) => Object.values(s.friends).filter(p => p >= hearts[level - 1]).length;
 const pets = s => s.things.filter(t => things[t]?.where === 'pet').length;
 const doneIn = (s, skill) => jobs.filter(j => j.skill === skill && s.done[j.id]).length;
@@ -440,6 +442,10 @@ export const achievements = [
   ach('allfriends', 'Everybody knows your name', 'Get one heart with everyone', s => pals(s, 1) >= n(friends)),
   ach('allbest', 'One big family', 'Get three hearts with everyone', s => pals(s, 3) >= n(friends)),
   ach('play100', 'They named a chair after you', 'Win 100 arcade prizes', s => s.stats.plays >= 100),
+  ach('belanja', 'Belanja!', 'Treat your friends to teh tarik at the lepak table', s => s.stats.treats >= 1),
+  ach('tale1', 'A friend in need', 'Help somebody in town with their personal story, until the end', s => tales(s) >= 1),
+  ach('tale5', 'Everybody asks for you', 'Finish 5 personal stories', s => tales(s) >= 5),
+  ach('taleall', 'Heart of the town', 'Finish the personal story of everybody in town', s => tales(s) >= n(stories)),
   ach('chats50', 'Good listener', 'Talk to friends 50 times', s => s.stats.chats >= 50),
   ach('homemade', 'Made with love', 'Give a friend a dish you cooked', s => s.stats.homemade >= 1),
   ach('gifts20', 'So generous', 'Give 20 gifts', s => s.stats.gifts >= 20),

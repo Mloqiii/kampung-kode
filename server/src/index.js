@@ -21,6 +21,7 @@ async function answer(req, env) {
   if (url.pathname === '/me') { const r = await town.me(b.nick, b.secret); return r ? reply(r) : no(); }
   if (url.pathname === '/cup') { const r = await town.cup(b.nick, b.secret, b); return r ? reply(r) : no(); }
   if (url.pathname === '/take') { const r = await town.take(b.nick, b.secret, b.ids); return r ? reply(r) : no(); }
+  if (['/pals', '/visit'].includes(url.pathname)) { const r = await town[url.pathname.slice(1)](b.nick, b.secret, b); return r ? reply(r, r.error ? 409 : 200) : no(); }
   const place = { '/open': env.ROOM, '/town': env.STREET, '/hut': env.HUT }[url.pathname];
   if (place) { if (!await town.who(b.nick, b.secret)) return no(); for (let i = 0; i < 5; i++) { const code = letters(5); if (await place.getByName(code).open(code, b.kind)) return reply({ code }); } return reply({ error: 'Try again.' }, 503); }
   return reply({ error: 'Not found' }, 404);
