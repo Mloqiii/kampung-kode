@@ -4,7 +4,7 @@ A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, 
 
 **[Play it in your browser](https://waucode.pages.dev/)**
 
-[![Watch the 78 second trailer](public/trailer.jpg)](https://waucode.pages.dev/trailer.mp4)
+[![Watch the 86 second trailer](public/trailer.jpg)](https://waucode.pages.dev/trailer.mp4)
 
 ## How to play
 

@@ -44,7 +44,7 @@ export class Together {
   // The lepak table: whoever has this window open at the kopitiam sits at it.
   get seated() { return [...this.people.values()].filter(p => p.sit); }
   table() {
-    this.sitting = true; const s = this.game.state, here = this.seated, n = here.length, cost = treatPrice(s, n);
+    if (!this.sitting) { this.sitting = true; this.drawBar(); } const s = this.game.state, here = this.seated, n = here.length, cost = treatPrice(s, n);
     const names = [{ id: 0, name: 'You' }, ...here], said = p => { const x = this.said.get(p.id); return x?.until > performance.now() ? `: “${x.text}”` : ''; };
     this.screen('Lepak table', n ? `${n + 1} at the table.` : 'Sit down, there is always room for friends.', `<canvas id="table" role="img" aria-label="The table with ${n + 1} at it"></canvas><ul class="at-table">${names.map(p => `<li><b>${esc(p.name)}</b>${said(p)}</li>`).join('')}</ul>
       ${n ? `<div class="row"><button class="big" data-treat ${s.money < cost ? 'disabled' : ''}>Teh tarik for everybody, ${rm(cost)}</button><p>Everybody at the table gets ${TEH} energy, once between two jobs.</p></div><div class="stickers">${calls.map((c, i) => `<button data-call="${i}">${c}</button>`).join('')}</div>` : `<p class="note">${this.line && !this.first ? `Nobody else sits here yet. Your friends in town see a button to join you.` : 'This table is for friends in the same town. Open a town or join one, then sit down together.'}</p>${this.line ? '' : '<div class="row"><button class="big" data-friends>Play with friends</button></div>'}`}<div class="row"><button data-close>Stand up</button></div>`);
