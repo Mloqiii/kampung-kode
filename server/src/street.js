@@ -33,7 +33,7 @@ export class Street extends DurableObject {
     if (m.t === 'go') { const next = { ...p, ...tidy({ ...p, ...m }), at: now, since: now }; ws.serializeAttachment(next); this.tell({ t: 'go', who: this.show(next) }, ws); }
     else if (m.t === 'call' && Number.isInteger(m.n) && calls[m.n]) this.tell({ t: 'call', id: p.id, n: m.n }, ws);
     else if (m.t === 'emote' && typeof m.e === 'string' && Object.hasOwn(emotes, m.e)) this.tell({ t: 'emote', id: p.id, e: m.e }, ws); // shortcut: nobody checks who bought it, do that when emotes are worth something
-    else if (m.t === 'duel' && (m.code === null || /^[A-Z2-9]{5}$/.test(m.code))) this.tell({ t: 'duel', id: p.id, code: m.code, on: m.on === true }, ws);
+    else if (m.t === 'duel' && (m.code === null || /^[A-Z2-9]{5}$/.test(m.code))) this.tell({ t: 'duel', id: p.id, code: m.code, on: m.on === true, kind: ['team', 'raid'].includes(m.kind) ? m.kind : 'duel' }, ws);
   }
   show({ id, name, x, dir, left, ride, look, at }) { return { id, name, x, dir, left, ride, look, ago: Date.now() - at }; }
   lost(ws, code = 1000) { const p = ws.deserializeAttachment() ?? {}; this.count.delete(ws); ws.serializeAttachment({ old: true }); try { ws.close(code, 'Bye'); } catch { /* closed already */ } if (p.id) this.tell({ t: 'left', id: p.id }); }

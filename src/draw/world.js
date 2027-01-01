@@ -1,7 +1,8 @@
 // The street. It only reads the game state and draws it: no rules in here.
 import { crops, EMOTE, friends } from '../game/content.js';
 import { digSpot, lookOf, plotsOf } from '../game/rules.js';
-import { WIDTH } from '../game/together.js';
+import { townAt, towns, WIDTH } from '../game/together.js';
+import { bus, busStop, dataTower, gallery, hall, serverRoom, skyline, studio } from './city.js';
 import { emote } from './emotes.js';
 import { growing } from './items.js';
 import { pet, petNames } from './pets.js';
@@ -23,8 +24,17 @@ export const places = [
   { id: 'tower', name: 'The Bug tower', x: 1842, half: 44 },
   { id: 'biz', name: 'Business centre', x: 1988, half: 52 },
   { id: 'duel', name: 'The Colosseum', x: 2150, half: 66 },
+  { id: 'case', name: 'Pondok Polis', x: 2336, half: 48 },
+  { id: 'bus', name: 'Bus to Bandar Data', x: 2446, half: 36 },
+  { id: 'bus2', name: 'Bus to the kampung', x: 2664, half: 36 },
+  { id: 'data', name: 'Menara Data', x: 2810, half: 56 },
+  { id: 'team', name: 'Studio Projek', x: 2965, half: 56 },
+  { id: 'cup', name: 'Dewan Juara', x: 3125, half: 58 },
+  { id: 'raid', name: 'Server room', x: 3285, half: 54 },
+  { id: 'stats', name: 'Galeri Data', x: 3436, half: 52 },
 ];
-const LAMPS = [22, 250, 415, 585, 750, 925, 1040, 1230, 1412, 1545, 1778, 1936, 2060, 2240];
+const LAMPS = [22, 250, 415, 585, 750, 925, 1040, 1230, 1412, 1545, 1778, 1936, 2060, 2240, 2394, 2498, 2612, 2724, 2882, 3040, 3202, 3360, 3510];
+const people = [[2700, 2960, { skin: 2, hair: 1, shirt: 4, outfit: 'suit' }], [3000, 3240, { skin: 0, hair: 3, shirt: 2 }], [3200, 3500, { skin: 1, hair: 2, shirt: 5, hat: 'cap' }]]; // they are busy, so they only walk by
 const SKY = { morning: ['#6ec6e8', '#fbe3c0'], noon: ['#3fa4e0', '#c4ecf4'], sunset: ['#4b4aa0', '#ff9a62'], night: ['#12143a', '#3a3f7e'] };
 export const phaseOf = s => ['morning', 'morning', 'noon', 'noon', 'sunset', 'sunset'][s.dayJobs] ?? 'night';
 export const sky = phase => SKY[phase];
@@ -160,6 +170,14 @@ function colosseum(c, x, y, lit) { // two rows of arches, broken on the right si
   for (const k of [46, 84]) { rect(c, x + k, y - 24, 2, 9, P.woodD); disc(c, x + k + 1, y - 27, 3, P.orange); rect(c, x + k, y - 28, 2, 3, P.yellow); }
 }
 
+function police(c, x, y, lit) { // a small blue and white hut, with a blue light on the roof
+  rect(c, x, y - 58, 92, 58, P.white); rect(c, x, y - 22, 92, 22, '#2f5fb3'); rect(c, x, y - 24, 92, 2, P.yellow); roof(c, x, y - 58, 92, 20, '#2f5fb3', '#1f3f80', 6);
+  rect(c, x + 42, y - 86, 8, 7, lit ? P.glow : P.sky); rect(c, x + 40, y - 79, 12, 2, P.ink); board(c, 'POLIS', x + 46, y - 54, '#1f3f80', P.white);
+  win(c, x + 8, y - 41, 20, 15, lit); win(c, x + 64, y - 41, 20, 15, lit); door(c, x + 38, y, 32, '#1f3f80');
+  rect(c, x + 66, y - 18, 20, 14, P.woodL); rect(c, x + 68, y - 16, 7, 9, P.white); rect(c, x + 77, y - 16, 7, 9, P.white); rect(c, x + 69, y - 14, 5, 3, P.red); rect(c, x + 78, y - 12, 5, 1, P.ink); // notices: the wau is missing
+  disc(c, x + 6, y - 4, 4, P.green); disc(c, x + 14, y - 3, 3, P.leaf);
+}
+
 const folk = Object.entries(friends).map(([id, f]) => ({ id, ...f }));
 
 export class World {
@@ -171,7 +189,7 @@ export class World {
     this.ground = this.h - Math.max(38, Math.min(96, Math.round(this.h * 0.27)));
     this.key = '';
   }
-  get cam() { return Math.max(0, Math.min(WIDTH - this.w, this.x - this.w / 2)); }
+  get cam() { const t = townAt(this.x); return Math.max(t.from, Math.min(t.to - this.w, this.x - this.w / 2)); }
   toWorld(px) { return px / this.scale + this.cam; }
 
   prepare(s, still) { // the street changes rarely, so draw it once and reuse it
@@ -188,15 +206,18 @@ export class World {
     for (let x = 0; x < far; x++) { const k = 46 + Math.sin(x / 47) * 14 + Math.sin(x / 19 + 1) * 5; rect(c, x, G - k, 1, k, { night: '#262b61', sunset: '#6b5b9e' }[phase] ?? '#8fc9c4'); }
     for (const [x, h] of [[150, 84], [158, 84]]) { rect(c, x, G - h, 5, h, night ? '#343a78' : '#a9cfd8'); rect(c, x + 2, G - h - 8, 1, 8, night ? '#343a78' : '#a9cfd8'); if (night) rect(c, x + 2, G - h - 8, 1, 1, P.red); } rect(c, 155, G - 52, 3, 2, night ? '#343a78' : '#a9cfd8');
     for (let x = 0; x < far; x++) { const k = 22 + Math.sin(x / 31 + 2) * 8 + Math.sin(x / 11) * 2; rect(c, x, G - k, 1, k, { night: '#1c3a55', sunset: '#3f6a6e' }[phase] ?? '#5fb08a'); }
-    for (let x = 20; x < far; x += 67) palm(c, x + x % 23, G - 8, 34 + x % 17, night ? '#163048' : '#3f8f70', night ? '#1a3a52' : '#3f9c73');
+    const city = towns[1].from, edge = city * 0.35 + this.w * 0.15; skyline(c, edge, far, G - 6, { night: '#2c3270', sunset: '#7d6ab0' }[phase] ?? '#9fc3dd', night ? '#8a86a8' : '#c9e2f2');
+    for (let x = 20; x < edge; x += 67) palm(c, x + x % 23, G - 8, 34 + x % 17, night ? '#163048' : '#3f8f70', night ? '#1a3a52' : '#3f9c73');
 
     this.street = make(WIDTH); c = this.street.getContext('2d');
     rect(c, 0, G, WIDTH, 9, '#c9cdb9'); for (let x = 0; x < WIDTH; x += 12) rect(c, x, G + 1, 1, 7, '#adb29c'); rect(c, 0, G + 8, WIDTH, 2, '#8d927f');
     rect(c, 0, G + 10, WIDTH, 20, '#5b6178'); for (let x = 4; x < WIDTH; x += 26) rect(c, x, G + 19, 13, 1, '#e8e3c0'); rect(c, 0, G + 30, WIDTH, 2, '#8d927f');
     rect(c, 0, G + 32, WIDTH, this.h - G, P.leaf);
     for (let y = G + 36, r = 0; y < this.h; y += 5 + r, r++) { rect(c, 0, y, WIDTH, 2 + (r >> 1), '#8fd4d9'); for (let x = r * 5 % 9; x < WIDTH; x += 7 + r) { rect(c, x, y - 2, 1, 4, P.green); rect(c, x + 2, y - 1, 1, 3, P.greenD); } }
+    rect(c, city, G + 32, WIDTH - city, this.h - G, '#b9c3cf'); for (let y = G + 32; y < this.h; y += 12) { rect(c, city, y, WIDTH - city, 1, '#98a5b5'); for (let x = city + (y - G) % 24; x < WIDTH; x += 24) rect(c, x, y, 1, 12, '#98a5b5'); } for (let x = city + 40; x < WIDTH; x += 118) { rect(c, x, G + 40, 46, 7, P.greyD); rect(c, x + 2, G + 38, 42, 5, P.leaf); for (let i = 0; i < 6; i++) rect(c, x + 5 + i * 7, G + 36 + i % 2, 3, 3, [P.pink, P.yellow, P.white][i % 3]); } // the city has paving and flower beds
+    for (const x of [2738, 2894, 3052, 3214, 3372]) tree(c, x, G + 1, 1); busStop(c, 2410, G, lit); busStop(c, 2628, G, lit); dataTower(c, 2756, G, lit); studio(c, 2911, G, lit); hall(c, 3069, G, lit); serverRoom(c, 3233, G, lit); gallery(c, 3386, G, lit);
     if (s.things.includes('trees')) for (const x of [212, 268, 398, 568, 735, 905, 1050, 1192, 1362, 1575, 1752, 1896, 2062]) tree(c, x, G + 1); else for (const x of [232, 568, 905, 1050, 1362, 1756, 2062]) tree(c, x, G + 1, 1);
-    homeDraw[s.home](c, 50, G, lit); kopitiam(c, 275, G, lit); office(c, 433, G, lit, s.things.includes('mural')); kedai(c, 602, G, lit); garage(c, 759, G, lit); agent(c, 936, G, lit); butik(c, 1082, G, lit); arcade(c, 1240, G, lit); lake(c, 1600, G, this.h - G + 8); garden(c, s, 1422, G); tower(c, 1798, G, lit, s.tower); centre(c, 1936, G, lit, Object.keys(s.shops).length); colosseum(c, 2084, G, lit); if (s.things.includes('statue')) thing.statue(c, 1904, G + 2);
+    homeDraw[s.home](c, 50, G, lit); kopitiam(c, 275, G, lit); office(c, 433, G, lit, s.things.includes('mural')); kedai(c, 602, G, lit); garage(c, 759, G, lit); agent(c, 936, G, lit); butik(c, 1082, G, lit); arcade(c, 1240, G, lit); lake(c, 1600, G, this.h - G + 8); garden(c, s, 1422, G); tower(c, 1798, G, lit, s.tower); centre(c, 1936, G, lit, Object.keys(s.shops).length); colosseum(c, 2084, G, lit); police(c, 2290, G, lit); if (s.things.includes('statue')) thing.statue(c, 1904, G + 2);
     if (s.things.includes('flags')) for (let x = 0; x < 1590; x += 160) thing.flags(c, x, G - 74, 0, 160);
     const parked = s.vehicles.filter(v => v !== 'walk' && v !== s.vehicle).slice(-2); parked.forEach((v, i) => vehicle(c, v, 184 + i * 52, G + 3 + i));
     for (const x of LAMPS) lamp(c, x, G + 5);
@@ -228,6 +249,8 @@ export class World {
     if (!calm) for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i / 5) % 1; c.globalAlpha = 0.5 * (1 - k); rect(c, 295 - cam + Math.sin(k * 8 + i) * 2, G - 26 - k * 14, 2, 2, P.white); } c.globalAlpha = 1;
     const act = (e, who, x, y, flip) => e && t - e.at < EMOTE && !emote(c, e.id, who, x, y, calm ? 1 : Math.max(0, t - e.at), flip); // true when it was drawn
     const dig = digSpot(s, 40, 1590); this.dig = dig; if (dig !== null) { const k = calm ? 1 : Math.floor(t * 3) % 4; rect(c, dig - cam - 4, G + 14, 9, 2, '#8a7f58'); for (const [a, b] of [[[0, 6]], [[-4, 9], [3, 4]], [[4, 8]], [[-2, 5], [5, 10]]][k]) { rect(c, dig - cam + a, G + 14 - b, 1, 3, P.yellow); rect(c, dig - cam + a - 1, G + 15 - b, 3, 1, P.yellow); } }
+    bus(c, Math.round((this.x < towns[1].from ? 2414 : 2632) - cam), G + 23);
+    people.forEach(([from, to, look], i) => { const span = to - from, k = calm ? 40 : (t * 11 + i * 90) % (span * 2); person(c, look, from + (k < span ? k : span * 2 - k) - cam, G + 6, { frame: calm ? 0 : 1 + (Math.floor(t * 5 + i) % 2), flip: k >= span }); });
     this.near = null; this.at = {};
     folk.forEach((f, i) => {
       const span = f.to - f.from, k = calm ? 0.3 : (t * 7 + i * 31) % (span * 2), x = f.from + (k < span ? k : span * 2 - k), close = Math.abs(x - this.x) < 13;

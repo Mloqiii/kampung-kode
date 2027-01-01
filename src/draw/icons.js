@@ -18,6 +18,9 @@ export const icons = {
   sun: ['.....YY.....', '.Y...YY...Y.', '..Y......Y..', '....YYYY....', '...YYYYYY...', 'YY.YYYYYY.YY', 'YY.YYYYYY.YY', '...YYYYYY...', '....YYYY....', '..Y......Y..', '.Y...YY...Y.', '.....YY.....'],
   cup: ['.YYYYYYYYYY.', 'YYWYYYYYYyYY', 'Y.YWYYYYyy.Y', 'Y.YWYYYYyy.Y', '.YYYYYYYyyY.', '...YYYYyy...', '....YYyy....', '.....yy.....', '.....yy.....', '....yyyy....', '..dddddddd..', '..dddddddd..'],
   gear: ['....sSSs....', '.ss.SSSS.ss.', '.sSSSSSSSSs.', '..SSSSSSSS..', 'sSSSKKKKSSSs', 'SSSSK..KSSSS', 'SSSSK..KSSSS', 'sSSSKKKKSSSs', '..SSSSSSSS..', '.sSSSSSSSSs.', '.ss.SSSS.ss.', '....sSSs....'],
+  data: ['............', '..........G.', '.........GG.', '........G.G.', '..K....G....', '..K.G.G.BB..', '..K.GG..BB..', '..K.YY..BB..', '..K.YY..BB..', '..KKKKKKKK..', '............', '............'],
+  bus: ['............', '.RRRRRRRRRR.', '.RbbRbbRbbR.', '.RbbRbbRbbR.', '.RbbRbbRbbR.', '.RRRRRRRRRR.', '.RYYYYYYYYR.', '.RRRRRRRRRR.', '..KK....KK..', '..KK....KK..', '............', '............'],
+  case: ['...KKKK.....', '..KbbbbK....', '.KbWWbbbK...', '.KbWbbbbK...', '.KbbbbbbK...', '.KbbbbbbK...', '..KbbbbK....', '...KKKKdd...', '.......ddd..', '........ddd.', '.........dd.', '............'],
   biz: ['............', '.RWRWRWRWRW.', '.RWRWRWRWRW.', '.R.W.R.W.R..', '.wwwwwwwwww.', '.wYYYwwdddw.', '.wYYYwwdddw.', '.wYYYwwdddw.', '.wwwwwwdddw.', '.wwwwwwdddw.', '.dddddddddd.', '............'],
 };
 export const icon = (c, name) => grid(c, icons[name], pal, 0, 0);

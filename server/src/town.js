@@ -1,10 +1,13 @@
 // The memory of the colosseum: players, results, prizes and which questions somebody has seen.
 // shortcut: one object for the whole town, split it when hundreds of people play at the same time
 import { DurableObject } from 'cloudflare:workers';
+import * as cup from './cup.js';
 
-const PAID = 3, NEW = 40; // paid duels for one player a day, and new players in one hour
+const PAID = 3, NEW = 40, ROUNDS = { team: 2, raid: 3 }; // paid duels for one player a day, and new players in one hour
 export const PRIZES = { won: [150, 60], lost: [50, 20], draw: [100, 40] };
 const ITEMS = [[1, 'gladiator'], [2, 'harimau'], [3, 'cup'], [4, 'keris'], [5, 'champion'], [7, 'petir'], [10, 'laurel']]; // after this many wins that count
+const GIFTS = { team: [1, 'hardhat'], raid: [3, 'horns'] }; // after this many team projects or raids won
+const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const day = (now, back = 0) => new Date(now + 8 * 3600e3 - back * 864e5).toISOString().slice(0, 10), monday = now => day(now, (new Date(now + 8 * 3600e3).getUTCDay() + 6) % 7); // Malaysian time
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 export const letters = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => LETTERS[x % LETTERS.length]).join('');
@@ -18,8 +21,12 @@ export class Town extends DurableObject {
       CREATE TABLE IF NOT EXISTS duels (key TEXT PRIMARY KEY, a INTEGER NOT NULL, b INTEGER NOT NULL, winner INTEGER, skill TEXT NOT NULL, day TEXT NOT NULL, counts INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS prizes (id INTEGER PRIMARY KEY AUTOINCREMENT, player INTEGER NOT NULL, day TEXT NOT NULL, won INTEGER NOT NULL, money INTEGER NOT NULL, xp INTEGER NOT NULL, item TEXT, taken INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS seen (player INTEGER NOT NULL, question TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player, question)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS crews (key TEXT PRIMARY KEY, kind TEXT NOT NULL, day TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS weeks (week TEXT PRIMARY KEY, ids TEXT NOT NULL, paid INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS cups (week TEXT NOT NULL, player INTEGER NOT NULL, run TEXT NOT NULL, score INTEGER NOT NULL, ms INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (week, player)) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS duels_day ON duels (day, winner); CREATE INDEX IF NOT EXISTS prizes_player ON prizes (player, taken);`);
     for (const x of ['c', 'd']) if (!this.rows("SELECT 1 FROM pragma_table_info('duels') WHERE name = ?", x).length) this.sql.exec(`ALTER TABLE duels ADD COLUMN ${x} INTEGER`); // the third and fourth player came later
+    if (!this.rows("SELECT 1 FROM pragma_table_info('prizes') WHERE name = 'kind'").length) this.sql.exec("ALTER TABLE prizes ADD COLUMN kind TEXT NOT NULL DEFAULT 'duel'"); // so did the other ways to win
   }
   rows(q, ...v) { return this.sql.exec(q, ...v).toArray(); }
 
@@ -35,11 +42,46 @@ export class Town extends DurableObject {
   async who(nick, secret) { const h = await hash(plain(secret)); return this.rows('SELECT id, nick FROM players WHERE nick = ? AND hash = ?', String(nick ?? ''), h)[0] ?? null; }
   async me(nick, secret) {
     const p = await this.who(nick, secret); if (!p) return null; const today = day(Date.now());
-    return { nick: p.nick, wins: this.wins(p.id), duels: this.rows('SELECT COUNT(*) AS n FROM duels WHERE ? IN (a, b, c, d)', p.id)[0].n, paidLeft: Math.max(0, PAID - this.paid(p.id, today)), prizes: this.rows('SELECT id, won, money, xp, item FROM prizes WHERE player = ? AND taken = 0 ORDER BY id LIMIT 50', p.id) };
+    return { nick: p.nick, wins: this.wins(p.id), duels: this.rows('SELECT COUNT(*) AS n FROM duels WHERE ? IN (a, b, c, d)', p.id)[0].n, paidLeft: Math.max(0, PAID - this.paid(p.id, today)), prizes: this.rows('SELECT id, won, money, xp, item, kind FROM prizes WHERE player = ? AND taken = 0 ORDER BY id LIMIT 50', p.id) };
   }
   async take(nick, secret, ids) { const p = await this.who(nick, secret); if (!p) return null; for (const id of (Array.isArray(ids) ? ids : []).slice(0, 50)) if (Number.isInteger(id)) this.sql.exec('UPDATE prizes SET taken = 1 WHERE id = ? AND player = ?', id, p.id); return {}; }
   wins(id) { return this.rows('SELECT COUNT(*) AS n FROM duels WHERE winner = ? AND counts = 1', id)[0].n; }
-  paid(id, today) { return this.rows('SELECT COUNT(*) AS n FROM prizes WHERE player = ? AND day = ? AND money > 0', id, today)[0].n; }
+  paid(id, today, kind = 'duel') { return this.rows('SELECT COUNT(*) AS n FROM prizes WHERE player = ? AND day = ? AND money > 0 AND kind = ?', id, today, kind)[0].n; }
+  give(id, kind, won, money, xp, item) { this.sql.exec('INSERT INTO prizes (player, day, won, money, xp, item, kind) VALUES (?, ?, ?, ?, ?, ?, ?)', id, day(Date.now()), won, money, xp, item, kind); }
+
+  // A finished team project or raid. `key` names one round, so a repeated call never pays twice.
+  reward(key, kind, list) {
+    if (this.rows('SELECT 1 FROM crews WHERE key = ?', key).length) return; const today = day(Date.now());
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT INTO crews VALUES (?, ?, ?)', key, kind, today);
+      for (const p of list) {
+        if (!p.money || this.paid(p.id, today, kind) >= ROUNDS[kind]) continue; const [n, item] = GIFTS[kind], wins = this.rows('SELECT COUNT(*) AS n FROM prizes WHERE player = ? AND kind = ? AND won = 1', p.id, kind)[0].n + p.won;
+        this.give(p.id, kind, p.won, p.money, p.xp, wins >= n && !this.rows('SELECT 1 FROM prizes WHERE player = ? AND item = ?', p.id, item).length ? item : null);
+      }
+    });
+  }
+
+  // The weekly tournament. `b` may start it, send an answer, or stop early; without these it only looks.
+  async cup(nick, secret, b) {
+    const p = await this.who(nick, secret); if (!p) return null; const now = Date.now(), week = monday(now); this.settle(week, now);
+    let ids = this.rows('SELECT ids FROM weeks WHERE week = ?', week)[0]?.ids; if (!ids) this.sql.exec('INSERT INTO weeks (week, ids) VALUES (?, ?)', week, ids = JSON.stringify(cup.draw(week, seed)));
+    let row = this.rows('SELECT run, paid FROM cups WHERE week = ? AND player = ?', week, p.id)[0], run = row && JSON.parse(row.run), checked;
+    const keep = () => this.sql.exec('UPDATE cups SET run = ?, score = ?, ms = ? WHERE week = ? AND player = ?', JSON.stringify(run), cup.score(run), cup.timeOf(run), week, p.id);
+    if (b.start === true && !run) { run = cup.begin(JSON.parse(ids), seed, now); row = { paid: 0 }; this.sql.exec('INSERT INTO cups (week, player, run, score, ms) VALUES (?, ?, ?, 0, ?)', week, p.id, JSON.stringify(run), cup.LIMIT); }
+    else if (run && run.ended === null) { if (b.stop === true || cup.isLate(run, now)) { cup.close(run, now); keep(); } else if (b.n !== undefined) { checked = cup.answer(run, b.n, b.a, now); if (checked) keep(); } }
+    if (run && run.ended !== null && !row.paid) this.thanks(week, p.id, run);
+    return { week, skill: cup.skillOf(week), ends: Date.parse(week) + 7 * 864e5 - 8 * 3600e3 - now, run: run ? cup.view(run, now) : null, checked, top: this.ranks(week), last: this.ranks(day(Date.parse(week) - 7 * 864e5)).slice(0, 3) };
+  }
+  ranks(week) { return this.rows('SELECT p.nick, c.score, c.ms FROM cups c JOIN players p ON p.id = c.player WHERE c.week = ? ORDER BY c.score DESC, c.ms, p.nick LIMIT 20', week); }
+  thanks(week, id, run) { this.sql.exec('UPDATE cups SET paid = 1 WHERE week = ? AND player = ?', week, id); const s = cup.score(run); if (s) this.give(id, 'cup', 0, s, Math.round(s / 2), null); } // everybody who takes part gets something
+  settle(week, now) { // the first player who looks in a new week closes the old ones
+    for (const w of this.rows('SELECT week FROM weeks WHERE paid = 0 AND week < ?', week)) this.ctx.storage.transactionSync(() => {
+      for (const c of this.rows('SELECT player, run FROM cups WHERE week = ? AND paid = 0', w.week)) { const run = JSON.parse(c.run); cup.close(run, now); this.thanks(w.week, c.player, run); }
+      const best = this.rows('SELECT player FROM cups WHERE week = ? AND score > 0 ORDER BY score DESC, ms LIMIT 3', w.week);
+      if (best.length > 1) best.forEach(({ player }, i) => { const [money, xp, item] = cup.PRIZES[i]; this.give(player, 'cup', i ? 0 : 1, money, xp, item && !this.rows('SELECT 1 FROM prizes WHERE player = ? AND item = ?', player, item).length ? item : null); }); // nobody wins against themselves
+      this.sql.exec('UPDATE weeks SET paid = 1 WHERE week = ?', w.week);
+    });
+  }
   board() {
     const top = since => this.rows('SELECT p.nick, COUNT(*) AS wins FROM duels d JOIN players p ON p.id = d.winner WHERE d.counts = 1 AND d.day >= ? GROUP BY p.id ORDER BY wins DESC, MAX(d.day), p.nick LIMIT 20', since);
     return { week: top(monday(Date.now())), all: top('') };

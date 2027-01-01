@@ -4,6 +4,9 @@ import { clientLook, clientPet, dishes, EMOTE, emotes, foods, monsters, outfits,
 import { food, hatArt, thing, thingSize, vehicle } from '../src/draw/sprites.js';
 import { emote, emoteIds } from '../src/draw/emotes.js';
 import { jobs } from '../src/jobs/index.js';
+import { data } from '../src/jobs/data.js';
+import { projects } from '../src/jobs/projects.js';
+import * as city from '../src/draw/city.js';
 import { monster } from '../src/draw/monsters.js';
 import { item, shopArt } from '../src/draw/items.js';
 import { pet, petNames } from '../src/draw/pets.js';
@@ -16,7 +19,8 @@ const c = new Proxy({}, { get: (_, k) => k === 'fillRect' ? (...n) => assert.ok(
 test('everything in the game has a picture that draws without errors', () => {
   for (const id of Object.keys(foods)) food[id](c);
   for (const id of Object.keys(items)) item[id](c);
-  for (const j of jobs) assert.ok(clientLook(j.client) || clientPet(j.client), `${j.client} has a face`);
+  for (const k of ['busStop', 'dataTower', 'studio', 'hall', 'serverRoom', 'gallery']) for (const lit of [true, false]) city[k](c, 0, 150, lit);
+  for (const j of [...jobs, ...data, ...Object.values(projects)]) assert.ok(clientLook(j.client) || clientPet(j.client), `${j.client} has a face`);
   for (const id of Object.keys(shops)) shopArt[id](c);
   for (const m of monsters) for (const t of [0, 0.7, 3.3]) monster[m.id](c, 40, 70, t);
   for (const id of Object.keys(homes)) for (const lit of [true, false]) homeDraw[id](c, 0, 90, lit);

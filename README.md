@@ -16,7 +16,7 @@ A pixel life game that teaches SQL, Git, Linux, Python, JavaScript, TypeScript, 
 6. Every job also gives you tickets for the arcade, the lake and the Bug tower, and makes your garden grow.
 7. Every new level gives you a talent point. Open your name at the top left to use it.
 
-There are 146 jobs in 11 skills, from a first `ls` to window functions, rebasing, closures and grid layouts. Each job has three hints. Around the jobs there are 134 achievements, a tower with 12 monsters that ask coding questions, 11 friends to make, 8 arcade games, fishing, a garden, a kitchen, hidden treasure, 6 businesses to own, 9 talents, pets, hats, 20 emotes, 8 homes, a town board with small goals, and calm music that changes with the day.
+There are 168 jobs in 11 skills, from a first `ls` to window functions, rebasing, closures and grid layouts. In 22 of them the code is already there, but it is broken, and you find the bug. Each job has three hints. At Pondok Polis you can also solve a mystery in eight chapters with SQL, Linux, regex, Python and Git. Around the jobs there are 146 achievements, a tower with 12 monsters that ask coding questions, 11 friends to make, 8 arcade games, fishing, a garden, a kitchen, hidden treasure, 6 businesses to own, 9 talents, pets, hats, 20 emotes, 8 homes, a town board with small goals, and calm music that changes with the day. The bus takes you to Bandar Data, a second town with 12 data analyst jobs: clean messy data, count it, draw it as a chart and explain it.
 
 The game saves by itself in your browser, and you can save to a file from your profile.
 
@@ -34,6 +34,9 @@ The game saves by itself in your browser, and you can save to a file from your p
 - **Rules are separate from drawing.** `src/game/rules.js` takes a state and an action and returns a new state, with no screen, clock or storage.
 - **Duels** in the colosseum are live between two to four players, and friends can watch: they see the points and can cheer, but the server sends them no questions until the duel is over. A small server on Cloudflare Workers, with one Durable Object for each room, picks the questions, keeps the time and counts the points. Code runs in the player's own browser on data from the server, and the server checks what came out. Players need only a nickname and a secret code; the server stores a hash of the code.
 - **Friends in one town** use the same server. Up to 8 players share a street with a town code, and only starts, turns and stops are sent: every game works out the steps in between. Friends can only send ready-made calls such as “Follow me!”, and nothing in your save can be changed by them.
+- **Team projects** let two to four friends build one real thing at the same time: a website, a Python program or a report. Each project has 8 parts in different languages. Everybody takes one part, the others see the code while it is typed, and at the end the parts become one file that you can keep. The browser of the player who wrote a part checks it, so the server trusts it, and the prizes are small for that reason.
+- **Boss raids** give every player their own questions at the same time, and the server checks every answer. At half health, the boss puts up a shield that only solved puzzles can break.
+- **The weekly tournament** has five questions in one language, the same for everybody, and one try of ten minutes. The server keeps the clock and the key. A new one starts every Monday.
 
 | Folder | What is inside |
 |---|---|
@@ -43,7 +46,7 @@ The game saves by itself in your browser, and you can save to a file from your p
 | `src/draw` | All the pixel art and the logo |
 | `src/sound` | The songs and sound effects |
 | `src/ui` | The screens and arcade games |
-| `server` | The server for duels and shared towns, with the duel rules and questions |
+| `server` | The server for duels, shared towns, team projects, raids and the tournament |
 
 ## Run it
 
@@ -56,7 +59,7 @@ npm test
 npm run build
 ```
 
-For duels and shared towns, start the server too:
+For everything with friends, start the server too:
 
 ```
 cd server
@@ -66,7 +69,7 @@ npm run dev
 
 The game is hosted on Cloudflare Pages, and `npm run deploy` puts a new version online. The game used to be called Kampung Kode. The page in `old-address` is what people see at its old addresses, and it helps players take their saved game along. `npm run deploy-old-address` puts it online.
 
-The tests solve every job with its sample answer, make sure an empty answer fails, and check pay, prices and saving. They also play duels and solve every kind of duel question.
+The tests solve every job with its sample answer, make sure an empty answer fails, and check pay, prices and saving. They also play duels, team projects, raids and the tournament, and solve every kind of duel question.
 
 ## Credits
 

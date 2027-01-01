@@ -6,7 +6,7 @@ import { base, commands, HOME, isDir, parent, resolve } from '../engines/shell.j
 import { levelAt, levelOf, tiers } from '../game/content.js';
 import { freeHints, payFor } from '../game/rules.js';
 import { webGoals, wrap } from '../engines/web.js';
-import { confetti, esc, head, rm } from './bits.js';
+import { chart, confetti, esc, head, rm } from './bits.js';
 
 const drafts = new Map(); // unfinished code or terminal, kept until the page closes
 export const straight = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/\u2014/g, '--'); // phones like curly quotes
@@ -21,15 +21,15 @@ export class Work {
 
   open(id) {
     const job = this.job = jobById[id];
-    this.kind = this.terminal ? 'terminal' : job.skill; this.solved = false; this.busy = false; this.token = {};
+    this.kind = this.terminal ? 'terminal' : job.skill; this.solved = false; this.busy = false; this.token = {}; this.drawn = '';
     if (!this.terminal && !this.web && this.kind !== 'js') ask(this.kind).catch(() => {}); // warm up while the player reads
-    this.el.innerHTML = head(esc(job.title), `${skills[job.skill]}, ${tiers[job.tier].name.toLowerCase()} job`, 'jobs') + `<div class="desk">
+    this.el.innerHTML = head(esc(job.title), job.chapter ? `Chapter ${job.chapter} of the missing wau` : job.town ? `${skills[job.skill]} at Menara Data` : `${skills[job.skill]}, ${tiers[job.tier].name.toLowerCase()} job${job.bug ? ': fix the bug' : ''}`, job.chapter ? 'case' : job.town ? 'data' : 'jobs') + `<div class="desk">
       <section class="brief" aria-label="The job"><div class="client"><canvas class="art art-client" data-art="client" data-id="${esc(job.client)}" aria-hidden="true"></canvas><p class="ask says"><b>${esc(job.client)}</b>${esc(job.brief)}</p></div><div id="given"></div>
         <details class="learn" ${this.game.state.done[id] ? '' : 'open'}><summary>How it works</summary><p>${esc(job.learn)}</p><pre>${esc(job.example)}</pre></details><div id="hints"></div></section>
       <section class="tool ${this.kind}" aria-label="Your work">${this.terminal ? `<div id="screen" tabindex="0" aria-label="Terminal output" role="log"></div><form id="prompt"><label for="line" id="ps"></label><input id="line" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Type a command"></form>`
         : `<textarea id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type your ${skills[job.skill]} here" aria-describedby="tabnote"></textarea><p id="tabnote" class="sr">${indent[job.skill] ? 'Tab adds spaces. Press Escape, then Tab, to leave the box.' : ''}</p>${this.web ? '<iframe id="page" title="Your page" sandbox="allow-same-origin" inert></iframe>' : ''}`}
         <div class="chips" aria-label="Quick keys">${chips[this.kind].map(c => `<button type="button" data-chip="${esc(c)}">${!c.trim() ? 'indent' : esc(c.trim())}</button>`).join('')}</div>
-        <div class="row actions">${this.terminal || this.web ? '<button data-restart>Start again</button>' : '<button data-run>Run</button>'}<button class="big" data-hand ${this.terminal || this.web ? 'disabled' : ''}>Hand in</button><small class="keys">${this.terminal ? 'Tab finishes names. The up arrow brings back old commands.' : this.web ? 'Your page shows up as you type.' : 'Ctrl + Enter runs your code.'}</small></div>
+        <div class="row actions">${this.terminal || this.web ? '<button data-restart>Start again</button>' : `<button data-run>Run</button>${job.bug ? '<button data-restart>Start again</button>' : ''}`}<button class="big" data-hand ${this.terminal || this.web ? 'disabled' : ''}>Hand in</button><small class="keys">${this.terminal ? 'Tab finishes names. The up arrow brings back old commands.' : this.web ? 'Your page shows up as you type.' : 'Ctrl + Enter runs your code.'}</small></div>
         <div id="result" aria-live="polite"></div></section></div>`;
     this.game.paint(this.el); this.hints();
     if (this.terminal) this.restart(drafts.get(id));
@@ -64,7 +64,7 @@ export class Work {
   /* ---------- code jobs ---------- */
   async submit(check) {
     if (this.busy || this.solved || this.web) return;
-    const code = straight(this.$('#code').value), token = this.token, box = this.$('#result');
+    const code = (this.job.before ?? '') + straight(this.$('#code').value), token = this.token, box = this.$('#result');
     this.busy = true;
     const slow = setTimeout(() => { if (token === this.token) box.innerHTML = `<p class="note">${this.kind === 'python' ? 'Starting real Python. The first time takes a few seconds (about 6 MB).' : this.kind === 'ts' ? 'Starting the TypeScript checker. The first time takes a few seconds.' : this.kind === 'java' ? 'Building your Java program. The first time is slow (about 5 MB), and on a phone it can take a minute.' : this.kind === 'sql' ? 'Opening the database…' : 'Starting…'}</p>`; }, 250);
     let r;
@@ -72,9 +72,10 @@ export class Work {
     clearTimeout(slow);
     if (token !== this.token || !this.job) return;
     this.busy = false;
+    this.drawn = this.job.chart && r.table ? chart(this.job.chart, r.table) : '';
     if (check && r.ok) return this.win();
     if (check) this.game.do({ type: 'failTry', job: this.job.id });
-    box.innerHTML = `${r.err ? `<div class="note bad"><b>It stopped with an error</b><pre>${esc(r.err)}</pre></div>` : r.why ? `<div class="note bad"><b>Not yet</b><pre>${esc(r.why)}</pre>${r.passed ? `<p>${r.passed} of ${r.total} checks passed.</p>` : ''}</div>` : ''}${r.table ? table(r.table) : ''}${r.out ? `<div class="out"><b>Printed</b><pre>${esc(r.out)}</pre></div>` : ''}${!check && !r.err && !r.table && !r.out ? `<p class="note">It ran without errors. ${this.kind === 'sql' ? 'There are no rows to show.' : 'Nothing was printed.'}</p>` : ''}`;
+    box.innerHTML = `${r.err ? `<div class="note bad"><b>It stopped with an error</b><pre>${esc(r.err)}</pre></div>` : r.why ? `<div class="note bad"><b>Not yet</b><pre>${esc(r.why)}</pre>${r.passed ? `<p>${r.passed} of ${r.total} checks passed.</p>` : ''}</div>` : ''}${r.table ? this.drawn + table(r.table) : ''}${r.out ? `<div class="out"><b>Printed</b><pre>${esc(r.out)}</pre></div>` : ''}${!check && !r.err && !r.table && !r.out ? `<p class="note">It ran without errors. ${this.kind === 'sql' ? 'There are no rows to show.' : 'Nothing was printed.'}</p>` : ''}`;
     box.scrollIntoView({ block: 'nearest' });
   }
 
@@ -134,9 +135,9 @@ export class Work {
     this.solved = true; drafts.delete(this.job.id); this.game.sound(news.some(n => n.type === 'promoted') ? 'promoted' : 'win');
     const xp = this.game.state.xp, lv = levelOf(xp), more = news.filter(n => ['shops', 'level', 'streak', 'unlocked', 'promoted'].includes(n.type)).map(n => ({ shops: `Your businesses paid ${rm(n.pay ?? 0)}.`, level: `Level ${n.level}! You got a talent point and a full rest.`, streak: `Daily streak: ${n.count}. Extra ${rm(n.gift ?? 0)}.`, unlocked: `New ${n.tier} ${n.skill} jobs are open.`, promoted: `Promoted to ${n.name}! Bonus ${rm(n.bonus ?? 0)}.` })[n.type]).filter(Boolean), next = this.game.nextJob(this.job);
     const box = document.createElement('div'); box.className = 'win';
-    box.innerHTML = `<div role="alertdialog" aria-labelledby="won"><h3 id="won">Job done! You earned ${rm(pay)}</h3><ul class="slip">${lines.map(([t, v]) => `<li><span>${esc(t)}</span><span>${v < 0 ? '−' : '+'}${rm(Math.abs(v))}</span></li>`).join('')}</ul><p class="gain">+${xp - before} XP <progress value="${xp - levelAt(lv)}" max="${levelAt(lv + 1) - levelAt(lv)}"></progress> Level ${lv}</p>${more.map(m => `<p class="note good">${esc(m)}</p>`).join('')}
+    box.innerHTML = `<div role="alertdialog" aria-labelledby="won"><h3 id="won">${this.job.chapter ? 'A new clue!' : this.job.bug ? 'Bug fixed!' : 'Job done!'} You earned ${rm(pay)}</h3>${this.drawn ?? ''}${this.job.clue ? `<p class="note good">${esc(this.job.clue)}</p>` : ''}<ul class="slip">${lines.map(([t, v]) => `<li><span>${esc(t)}</span><span>${v < 0 ? '−' : '+'}${rm(Math.abs(v))}</span></li>`).join('')}</ul><p class="gain">+${xp - before} XP <progress value="${xp - levelAt(lv)}" max="${levelAt(lv + 1) - levelAt(lv)}"></progress> Level ${lv}</p>${more.map(m => `<p class="note good">${esc(m)}</p>`).join('')}
       <details><summary>Compare with our answer</summary><pre>${esc([this.job.solution].flat().join('\n'))}</pre><p>Yours can look different. If the result is right, it is right.</p></details>
-      <div class="row">${next ? `<button class="big" data-next="${next.id}">Next: ${esc(next.title)}</button>` : ''}<button data-close>Back to town</button></div></div>`;
+      <div class="row">${next ? `<button class="big" data-next="${next.id}">Next: ${esc(next.title)}</button>` : ''}<button data-close>${this.job.chapter ? 'Back to the inspector' : 'Back to town'}</button></div></div>`;
     this.el.append(box); confetti(box); box.querySelector('button').focus();
   }
 
@@ -148,7 +149,7 @@ export class Work {
     else if ('show' in d) { this.game.do({ type: 'showAnswer', job: this.job.id }); this.hints(); }
     else if ('run' in d) this.submit(false);
     else if ('hand' in d) { if (!this.solved) this.terminal || this.web ? this.win() : this.submit(true); }
-    else if ('restart' in d) { if (this.web) { input.value = this.job.start; this.keep(); } else this.restart(); }
+    else if ('restart' in d) { if (this.terminal) this.restart(); else { input.value = this.job.start; this.keep(); } }
     else if ('nano' in d) { b.closest('.nano').remove(); input.focus(); }
     else if (d.next) this.game.work(d.next);
     else if (d.peek) this.peek(d.peek);

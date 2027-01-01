@@ -4,6 +4,8 @@ import { act, canTalk, digSpot, points, sellPrice, towerPay, heartsOf, prizeFor,
 import { achievements, crops, dishes, events, finds, fish, levelAt, levelOf, monsters, shops, SIZE, STEPS, talents, foods, friends, games, hats, homes, items, outfits, quests, things, vehicles } from '../src/game/content.js';
 import { clean, KEY, load, save } from '../src/game/save.js';
 import { jobs, jobById } from '../src/jobs/index.js';
+import { data } from '../src/jobs/data.js';
+import { mystery, suspects, THIEF } from '../src/jobs/mystery.js';
 
 const go = (s, ...as) => as.reduce((x, a) => act(x, a).state, s);
 const rich = (extra = {}) => ({ ...newGame({ seed: 5 }), money: 1e6, energy: 100, ...extra });
@@ -78,12 +80,30 @@ test('a full playthrough unlocks every job, reaches the top rank and pays for a 
 });
 test('every achievement can be earned', () => {
   const s = rich({ energy: 100 });
-  Object.assign(s, { done: Object.fromEntries(jobs.map(j => [j.id, 1])), rank: 5, homes: Object.keys(homes), vehicles: Object.keys(vehicles), things: Object.keys(things), eaten: Object.fromEntries(Object.keys(foods).map(f => [f, 4])), rank: 9, day: 140, xp: 5000, tower: monsters.length, talents: { pro: STEPS }, shops: Object.fromEntries(Object.keys(shops).map(k => [k, SIZE])), cooked: Object.fromEntries(Object.keys(dishes).map(k => [k, 4])), found: Object.fromEntries(Object.keys(finds).map(k => [k, 4])), hats: Object.keys(hats), outfits: Object.keys(outfits),
+  Object.assign(s, { done: Object.fromEntries([...jobs, ...mystery, ...data].map(j => [j.id, 1])), solved: ['wau'], rank: 5, homes: Object.keys(homes), vehicles: Object.keys(vehicles), things: Object.keys(things), eaten: Object.fromEntries(Object.keys(foods).map(f => [f, 4])), rank: 9, day: 140, xp: 5000, tower: monsters.length, talents: { pro: STEPS }, shops: Object.fromEntries(Object.keys(shops).map(k => [k, SIZE])), cooked: Object.fromEntries(Object.keys(dishes).map(k => [k, 4])), found: Object.fromEntries(Object.keys(finds).map(k => [k, 4])), hats: Object.keys(hats), outfits: Object.keys(outfits),
     caught: Object.fromEntries(Object.keys(fish).map(f => [f, 9])), grown: Object.fromEntries(Object.keys(crops).map(f => [f, 19])), friends: Object.fromEntries(Object.keys(friends).map(f => [f, 30])), best: Object.fromEntries(Object.keys(games).map(g => [g, 500])) });
   for (const k of Object.keys(s.stats)) s.stats[k] = 1e5;
   const got = go(s, { type: 'sleep' }).badges; assert.deepEqual(achievements.filter(a => !got.includes(a.id)).map(a => a.id), []);
 });
 
+test('the mystery opens one clue at a time, and only the right name closes the case', () => {
+  let s = rich(); const name = who => ({ type: 'accuse', who });
+  assert.throws(() => go(s, finish('wau-2')), /locked/); assert.throws(() => go(s, name(THIEF)), /every clue/);
+  for (const j of mystery) { s = go({ ...s, energy: 100 }, finish(j.id)); }
+  assert.equal(isOpen(s, jobById['sql-4']), false); // clues are not office jobs
+  for (const who of Object.keys(suspects)) if (who !== THIEF) assert.throws(() => go(s, name(who)), new RegExp(suspects[who].name));
+  const end = go(s, name(THIEF)); assert.ok(end.hats.includes('detective') && end.badges.includes('wau') && end.money > s.money);
+  assert.throws(() => go(end, name(THIEF)), /closed/); assert.deepEqual(clean(JSON.parse(JSON.stringify(end))).solved, ['wau']);
+  assert.throws(() => go(s, { type: 'buy', kind: 'hat', id: 'detective' }), /solving/);
+});
+test('data jobs open level by level and stay out of the office', () => {
+  let s = rich({ energy: 100 }); assert.ok(isOpen(s, data[0])); assert.equal(isOpen(s, data[4]), false); assert.throws(() => go(s, finish(data[4].id)), /locked/);
+  s = go(s, finish(data[0].id)); s = go({ ...s, energy: 100 }, finish(data[1].id)); assert.ok(isOpen(s, data[4])); assert.equal(isOpen(s, jobById['sql-4']), false); assert.ok(clean(JSON.parse(JSON.stringify(s))).done[data[0].id]);
+});
+test('prizes from playing with friends are counted, and their hats are not for sale', () => {
+  const s = go(rich(), { type: 'duelPrize', prize: { id: 1, won: 1, money: 100, xp: 20, kind: 'team', item: 'hardhat' } });
+  assert.ok(s.hats.includes('hardhat')); assert.equal(s.stats.teams, 1); for (const id of ['hardhat', 'horns', 'star']) assert.throws(() => go(rich(), { type: 'buy', kind: 'hat', id }), /cannot buy/);
+});
 test('promotion needs any four skills, not every skill', () => {
   let s = rich({ xp: 45 }); for (const j of ['web-1', 'lua-1', 'js-1']) s = go(s, finish(j)); assert.equal(s.rank, 0);
   assert.equal(go(s, finish('git-1')).rank, 1);

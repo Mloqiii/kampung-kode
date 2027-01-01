@@ -20,7 +20,7 @@ export function clean(raw) {
     done: counts(raw.done, jobById), tries: counts(raw.tries, jobById), eaten: counts(raw.eaten, foods),
     helped: Object.fromEntries(Object.entries(obj(raw.helped)).filter(([k]) => Object.hasOwn(jobById, k)).map(([k, v]) => [k, { hints: num(v?.hints, 0, 3), ...(v?.shown === true && { shown: true }) }])),
     homes: list(raw.homes, homes, ['room']), vehicles: list(raw.vehicles, vehicles, ['walk']), things: list(raw.things, things),
-    hats: list(raw.hats, hats, ['none']), outfits: list(raw.outfits, outfits, ['plain']), emotes: list(raw.emotes, emotes), combo: num(raw.combo, 0), tickets: num(raw.tickets, 5, MAX_TICKETS), // saves from the first version start with 5 tickets
+    hats: list(raw.hats, hats, ['none']), outfits: list(raw.outfits, outfits, ['plain']), solved: list(raw.solved, { wau: 1 }), emotes: list(raw.emotes, emotes), combo: num(raw.combo, 0), tickets: num(raw.tickets, 5, MAX_TICKETS), // saves from the first version start with 5 tickets
     bag: counts(raw.bag, items), caught: counts(raw.caught, fish), grown: counts(raw.grown, crops), friends: counts(raw.friends, friends), best: counts(raw.best, games),
     cooked: counts(raw.cooked, dishes), found: counts(raw.found, finds), prizes: (Array.isArray(raw.prizes) ? raw.prizes : []).filter(Number.isInteger).slice(-200), tower: num(raw.tower, 0, monsters.length), dug: num(raw.dug, 0),
     shops: Object.fromEntries(Object.entries(counts(raw.shops, shops)).map(([k, v]) => [k, Math.min(SIZE, v)])), talents: Object.fromEntries(Object.entries(counts(raw.talents, talents)).map(([k, v]) => [k, Math.min(STEPS, v)])),

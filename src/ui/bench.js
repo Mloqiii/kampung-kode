@@ -9,14 +9,14 @@ export class Bench extends Work {
   get ref() { const { goals, ...job } = this.job; return { ...job, goals: [] }; } // tests cannot travel to a worker, and the server has its own
 
   set(show, skill, key) {
-    const job = this.job = { ...show, id: `duel-${key}`, skill, goals: (show.goals ?? []).map(g => Array.isArray(g) ? [g[0], testOf(g[1])] : [g]), runs: show.given && [{ given: show.given[0], out: show.out }] };
+    const job = this.job = { ...show, id: `duel-${key}`, skill, goals: (show.goals ?? []).map(g => !Array.isArray(g) ? [g] : typeof g[1] === 'function' ? g : [g[0], testOf(g[1])]), runs: show.given && [{ given: show.given[0], out: show.out }] };
     this.kind = this.terminal ? 'terminal' : skill; this.solved = this.busy = false; this.token = {}; this.seen = null;
     if (!this.terminal && !this.web && this.kind !== 'js') ask(this.kind).catch(() => {});
-    this.el.innerHTML = `<div class="desk"><section class="brief" aria-label="The scenario"><h3>${esc(job.title)}</h3><p class="ask says"><b>${esc(job.client)}</b>${esc(job.brief)}</p><div id="given"></div>${job.out === undefined ? '' : `<div class="wanted"><h3>For these values it prints</h3><pre>${esc(job.out)}</pre></div>`}</section>
+    this.el.innerHTML = `<div class="desk"><section class="brief" aria-label="The scenario"><h3>${esc(job.title)}</h3><p class="ask says"><b>${esc(job.client)}</b>${esc(job.brief)}</p><div id="given"></div>${job.learn ? `<details class="learn" open><summary>How it works</summary><p>${esc(job.learn)}</p><pre>${esc(job.example)}</pre></details><details class="learn"><summary>Show me a hint</summary><pre>${esc(job.hint)}</pre></details>` : ''}${job.out === undefined ? '' : `<div class="wanted"><h3>For these values it prints</h3><pre>${esc(job.out)}</pre></div>`}</section>
       <section class="tool ${this.kind}" aria-label="Your work">${this.terminal ? '<div id="screen" tabindex="0" aria-label="Terminal output" role="log"></div><form id="prompt"><label for="line" id="ps"></label><input id="line" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Type a command"></form>'
       : `<textarea id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type your code here"></textarea>${this.web ? '<iframe id="page" title="Your page" sandbox="allow-same-origin" inert></iframe>' : ''}`}
       <div class="chips" aria-label="Quick keys">${chips[this.kind].map(c => `<button type="button" data-chip="${esc(c)}">${!c.trim() ? 'indent' : esc(c.trim())}</button>`).join('')}</div>
-      <div class="row actions">${this.terminal || this.web ? '<button data-restart>Start again</button>' : '<button data-run>Run</button>'}<button class="big" data-hand>Hand in</button><button data-stop>I am stuck: stop here</button></div><div id="result" aria-live="polite"></div></section></div>`;
+      <div class="row actions">${this.terminal || this.web ? '<button data-restart>Start again</button>' : '<button data-run>Run</button>'}<button class="big" data-hand>Hand in</button><button data-stop>${job.learn ? 'I am stuck: put it back' : 'I am stuck: stop here'}</button></div><div id="result" aria-live="polite"></div></section></div>`;
     if (this.terminal) this.restart(); else { this.$('#code').value = job.start; if (this.web) { this.goals(job.goals.map(() => false)); this.show(); } else this.given(); }
     if (matchMedia('(pointer:fine)').matches) { const f = this.$('#line, #code'); f.focus(); f.setSelectionRange?.(f.value.length, f.value.length); }
   }

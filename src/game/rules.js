@@ -2,6 +2,8 @@
 // what happened. A future server can run exactly the same code.
 import { achievementGift, achievements, crops, dishes, emotes, events, finds, fish, foods, FORGET, friends, games, hats, hearts, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, tiers, vehicles } from './content.js';
 import { jobById, jobs, skills } from '../jobs/index.js';
+import { mystery, suspects, THIEF } from '../jobs/mystery.js';
+import { data } from '../jobs/data.js';
 
 export const VERSION = 1;
 export const PRACTICE = 0.4;     // pay for a job you have done before
@@ -16,8 +18,8 @@ export function newGame({ name = 'Player', look = {}, seed = 1 } = {}) {
     homes: ['room'], home: 'room', vehicles: ['walk'], vehicle: 'walk', things: [], eaten: {}, badges: [],
     daily: null, streak: { count: 0, last: null }, combo: 0, tickets: 2, quests: [],
     hats: ['none'], hat: 'none', outfits: ['plain'], outfit: 'plain', emotes: [], garden: [], bag: {}, caught: {}, grown: {}, friends: {}, talked: {}, gave: {}, best: {},
-    talents: {}, shops: {}, cooked: {}, found: {}, tower: 0, dug: 0, prizes: [],
-    stats: { earned: 0, noHint: 0, hints: 0, comeback: 0, bestDay: 0, expert: 0, practice: 0, rainJobs: 0, bestStreak: 0, jobs: 0, harder: 0, daily: 0, bestCombo: 0, quests: 0, plays: 0, chats: 0, gifts: 0, sold: 0, pats: 0, casts: 0, master: 0, fights: 0, unhurt: 0, planted: 0, shopEarned: 0, homemade: 0, homeMeals: 0 } });
+    talents: {}, shops: {}, cooked: {}, found: {}, tower: 0, dug: 0, prizes: [], solved: [],
+    stats: { earned: 0, noHint: 0, hints: 0, comeback: 0, bestDay: 0, expert: 0, practice: 0, rainJobs: 0, bestStreak: 0, jobs: 0, harder: 0, daily: 0, bestCombo: 0, quests: 0, plays: 0, chats: 0, gifts: 0, sold: 0, pats: 0, casts: 0, master: 0, fights: 0, unhurt: 0, planted: 0, shopEarned: 0, homemade: 0, homeMeals: 0, teams: 0, raids: 0, cups: 0 } });
 }
 // Keeps three goals on the town board. A finished goal is replaced the next morning.
 export function fillQuests(s) {
@@ -37,7 +39,8 @@ export function eventOf(s) {
 }
 
 export const doneCount = (s, skill, tier) => jobs.filter(j => j.skill === skill && (!tier || j.tier === tier) && s.done[j.id]).length;
-export const isOpen = (s, job) => job.tier === 1 || doneCount(s, job.skill, job.tier - 1) >= 2;
+export const dataDone = (s, tier) => data.filter(j => (!tier || j.tier === tier) && s.done[j.id]).length;
+export const isOpen = (s, job) => job.chapter ? job.chapter === 1 || !!s.done[mystery[job.chapter - 2].id] : job.tier === 1 || (job.town ? dataDone(s, job.tier - 1) : doneCount(s, job.skill, job.tier - 1)) >= 2;
 const perk = (s, k) => s.things.reduce((n, t) => n + (things[t].perk?.[k] ?? 0), 0);
 const step = (s, t) => s.talents[t] ?? 0;
 export const points = s => levelOf(s.xp) - 1 - Object.values(s.talents).reduce((a, b) => a + b, 0); // talent points left
@@ -161,7 +164,7 @@ const actions = {
       s.money += gift; st.earned += gift;
       news.push({ type: 'streak', count: s.streak.count, gift });
     }
-    if (!again) {
+    if (!again && !job.chapter && !job.town) {
       const opened = jobs.filter(j => j.skill === job.skill && j.tier === job.tier + 1);
       if (doneCount(s, job.skill, job.tier) === 2 && opened.length) news.push({ type: 'unlocked', skill: skills[job.skill], tier: tiers[job.tier + 1].name });
     }
@@ -187,6 +190,8 @@ const actions = {
     if (!has(all, id)) no('Not for sale');
     if (all[id].free || s[own].includes(id)) no('You already own this.');
     if (all[id].from) no('This is a present from a friend.');
+    if (all[id].crew) no(`You cannot buy this. ${all[id].crew}.`);
+    if (all[id].solve) no('You get this for solving the case at Pondok Polis.');
     if (all[id].won) no('You can only win this in the colosseum.');
     spend(s, price(s, kind, id));
     s[own].push(id);
@@ -283,6 +288,14 @@ const actions = {
     spend(s, price(s, 'shop', id)); s.shops[id] = (s.shops[id] ?? 0) + 1;
     news.push({ type: 'invested', id, name: shops[id].name, size: s.shops[id] });
   },
+  accuse(s, { who }, news) {
+    if (!has(suspects, who)) no('Nobody has that name');
+    if (!mystery.every(j => s.done[j.id])) no('You need every clue first.');
+    if (s.solved.includes('wau')) no('This case is closed.');
+    if (who !== THIEF) no(suspects[who].why);
+    s.solved.push('wau'); s.money += 500; s.stats.earned += 500; s.xp += 60; if (!s.hats.includes('detective')) s.hats.push('detective');
+    news.push({ type: 'solved', money: 500, xp: 60 });
+  },
   // The screen checks the answers. A multiplayer server must run the fight itself.
   tower(s, { floor, unhurt }, news) {
     if (!Number.isInteger(floor) || floor < 1 || floor > monsters.length || floor > s.tower + 1) no('You have not reached that floor yet.');
@@ -296,7 +309,8 @@ const actions = {
     if (!Number.isInteger(p?.id) || ![p.money, p.xp].every(n => Number.isInteger(n) && n >= 0 && n <= 500)) no('This prize cannot be read.');
     if (s.prizes.includes(p.id)) return;
     s.prizes = [...s.prizes, p.id].slice(-200); s.money += p.money; s.stats.earned += p.money; s.xp += p.xp; let name = null;
-    for (const [all, own] of [[hats, 'hats'], [outfits, 'outfits'], [things, 'things'], [emotes, 'emotes']]) if (typeof p.item === 'string' && has(all, p.item) && all[p.item].won) { name = all[p.item].name; if (!s[own].includes(p.item)) s[own].push(p.item); }
+    for (const [all, own] of [[hats, 'hats'], [outfits, 'outfits'], [things, 'things'], [emotes, 'emotes']]) if (typeof p.item === 'string' && has(all, p.item) && (all[p.item].won || all[p.item].crew)) { name = all[p.item].name; if (!s[own].includes(p.item)) s[own].push(p.item); }
+    if (p.kind === 'team') s.stats.teams++; if (p.kind === 'raid' && p.won) s.stats.raids++; if (p.kind === 'cup') s.stats.cups++;
     news.push({ type: 'duelPrize', money: p.money, xp: p.xp, item: name && p.item, name });
   },
   dig(s, _, news) {

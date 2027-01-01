@@ -39,7 +39,7 @@ export function compare(got, want, ordered) {
 // `sets` holds the data the player sees first, then hidden data that catches typed-in answers.
 export function checkSql(SQL, job, sets, sql) {
   let shown = null;
-  for (const [i, seed] of sets.entries()) {
+  for (const [i, seed] of (job.sets ?? sets).entries()) {
     const mine = runSql(SQL, seed, sql);
     try {
       const theirs = runSql(SQL, seed, job.solution);

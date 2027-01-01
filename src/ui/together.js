@@ -55,9 +55,9 @@ export class Together {
     if (m.t === 'call' && Number.isInteger(m.n) && calls[m.n]) { this.game.sound('chat'); this.said.set(m.id, { text: calls[m.n], until: performance.now() + SAY }); }
     if (m.t === 'emote' && Object.hasOwn(emotes, m.e)) { p.emote = { id: m.e, at: performance.now() / 1000 }; this.game.sound(emotes[m.e].sound); }
     if (m.t === 'duel' && !m.code) { this.duels.delete(m.id); this.drawBar(); }
-    else if (m.t === 'duel') { if (m.on || !this.duels.has(m.id)) this.game.sound('ready'); const old = this.duels.get(m.id); this.duels.set(m.id, m); if (m.on || old?.code !== m.code) this.game.toast(m.on ? `<b>${esc(p.name)}</b> is in a duel now. You can watch!` : `<b>${esc(p.name)}</b> is waiting for you in the colosseum!`, 'badge'); this.drawBar(); }
+    else if (m.t === 'duel') { if (m.on || !this.duels.has(m.id)) this.game.sound('ready'); const old = this.duels.get(m.id); this.duels.set(m.id, m); if (m.on || old?.code !== m.code) this.game.toast({ team: `<b>${esc(p.name)}</b> is building something at Studio Projek. Come and help!`, raid: m.on ? `<b>${esc(p.name)}</b> is fighting the boss!` : `<b>${esc(p.name)}</b> needs you for a boss fight!` }[m.kind] ?? (m.on ? `<b>${esc(p.name)}</b> is in a duel now. You can watch!` : `<b>${esc(p.name)}</b> is waiting for you in the colosseum!`), 'badge'); this.drawBar(); }
   }
-  invite(code, on = false) { this.line?.send({ t: 'duel', code, on }); } // `on`: it has started, so friends can watch; no code: the room is closed
+  invite(code, on = false, kind = 'duel') { this.line?.send({ t: 'duel', code, on, kind }); } // `on`: it has started, so friends can watch; no code: the room is closed
 
   emote(e) { this.line?.send({ t: 'emote', e }); }
 
@@ -84,7 +84,7 @@ export class Together {
     }
   }
   drawBar() {
-    this.bar.innerHTML = !this.line || this.first ? '<button data-friends>Play with friends</button><button data-open="emotes" aria-keyshortcuts="q">Emotes</button>' : `${[...this.duels].map(([id, { code, on }]) => `<button class="big" data-duel="${esc(code)}">${on ? 'Watch' : 'Duel'} ${esc(this.people.get(id)?.name ?? '')}</button>`).join('')}
+    this.bar.innerHTML = !this.line || this.first ? '<button data-friends>Play with friends</button><button data-open="emotes" aria-keyshortcuts="q">Emotes</button>' : `${[...this.duels].filter(([, m]) => m.kind !== 'raid' || !m.on).map(([id, { code, on, kind }]) => `<button class="big" data-duel="${esc(code)}" data-kind="${esc(kind ?? 'duel')}">${kind === 'team' ? 'Build with' : kind === 'raid' ? 'Fight with' : on ? 'Watch' : 'Duel'} ${esc(this.people.get(id)?.name ?? '')}</button>`).join('')}
       <button data-friends>${this.away ? 'Coming back…' : `Town ${esc(this.code)}: ${this.people.size + 1} here`}</button><button data-open="emotes" aria-keyshortcuts="q">Emotes</button><button data-say aria-expanded="${!!this.talk}">Say…</button>${this.talk ? `<div class="calls">${calls.map((c, n) => `<button data-call="${n}">${c}</button>`).join('')}</div>` : ''}`;
   }
   async click(e) {
@@ -93,6 +93,6 @@ export class Together {
     else if ('copy' in d) { try { await navigator.clipboard.writeText(this.code); b.textContent = 'Copied!'; } catch { b.textContent = 'Please write it down'; } }
     else if ('say' in d) { this.talk = !this.talk; this.drawBar(); this.bar.querySelector('[data-say]').focus(); }
     else if (d.call) { if (performance.now() - (this.spoke ?? -1e4) < 800) return; this.spoke = performance.now(); if (this.line?.send({ t: 'call', n: +d.call })) this.said.set(0, { text: calls[d.call], until: performance.now() + SAY }); this.talk = false; this.drawBar(); this.game.closed(); }
-    else if (d.duel) this.game.duel(d.duel);
+    else if (d.duel) this.game.duel(d.duel, d.kind);
   }
 }

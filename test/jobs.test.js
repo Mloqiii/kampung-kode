@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import initSqlJs from 'sql.js';
 import { loadPyodide } from 'pyodide';
 import { goalsDone, jobs, jobById, newMachine } from '../src/jobs/index.js';
+import { mystery } from '../src/jobs/mystery.js';
+import { data } from '../src/jobs/data.js';
+import { partOf, projects, ready } from '../src/jobs/projects.js';
 import { sqlSets } from '../src/jobs/sql.js';
 import { run } from '../src/engines/shell.js';
 import { checkSql } from '../src/engines/sql.js';
@@ -32,22 +35,24 @@ const wins = (id, ...cmds) => { const r = play(id, cmds); assert.deepEqual(r.don
 const loses = (id, ...cmds) => assert.ok(play(id, cmds).done.includes(false), `${id} should not pass: ${cmds}`);
 
 test('jobs are complete and spread over skills and tiers', () => {
-  assert.equal(new Set(jobs.map(j => j.id)).size, 146);
-  for (const s of ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua', 'ts', 'c', 'regex', 'java']) for (const t of [1, 2, 3, 4, 5]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, t < 5 ? 3 : ['ts', 'c', 'regex', 'java'].includes(s) ? 0 : 2);
-  for (const j of jobs) { assert.equal(j.hints.length, 3, j.id); assert.ok(j.learn && j.example && j.brief && j.client, j.id); }
+  assert.equal(new Set(jobs.map(j => j.id)).size, 168);
+  for (const s of ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua', 'ts', 'c', 'regex', 'java']) for (const t of [1, 2, 3, 4, 5]) assert.equal(jobs.filter(j => j.skill === s && j.tier === t).length, t < 5 ? (t === 2 || t === 3 ? 4 : 3) : ['ts', 'c', 'regex', 'java'].includes(s) ? 0 : 2);
+  assert.deepEqual([1, 2, 3].map(t => data.filter(j => j.tier === t).length), [4, 4, 4]);
+  for (const j of [...jobs, ...mystery, ...data]) { assert.equal(j.hints.length, 3, j.id); assert.ok(j.learn && j.example && j.brief && j.client, j.id); }
 });
 
-for (const j of jobs) if (j.skill !== 'java') test(`${j.id} ${j.title}: sample answer passes, doing nothing fails`, async () => {
+for (const j of [...jobs, ...mystery, ...data]) if (j.skill !== 'java') test(`${j.id} ${j.title}: sample answer passes, doing nothing fails`, async () => {
   if (j.skill === 'sql') {
     const r = checkSql(SQL, j, sqlSets, j.solution); assert.ok(r.ok, r.why);
     assert.equal(checkSql(SQL, j, sqlSets, 'SELECT 1;').ok, false);
-    if (j.example) assert.doesNotThrow(() => { const d = new SQL.Database(); d.run(sqlSets[0]); d.exec(j.example); d.close(); });
+    if (j.bug) assert.equal(checkSql(SQL, j, sqlSets, j.start).ok, false);
+    if (j.example) assert.doesNotThrow(() => { const d = new SQL.Database(); d.run((j.sets ?? sqlSets)[0]); d.exec(j.example); d.close(); });
   } else if (call[j.skill]) {
     const r = await grade(j, j.solution); assert.ok(r.ok, r.err ?? r.why);
     assert.equal((await grade(j, j.start)).ok, false);
     assert.equal((await grade({ skill: j.skill, runs: [{ given: {}, out: '' }] }, j.example)).err, undefined, 'example runs');
   } else if (j.skill === 'regex') {
-    assert.ok(runRegex(j, j.solution, true).ok, runRegex(j, j.solution, true).why); assert.throws(() => runRegex(j, j.start, true), /pattern first/); assert.equal(runRegex(j, 'zzz', true).ok, false); assert.doesNotThrow(() => new RegExp(j.example));
+    assert.ok(runRegex(j, j.solution, true).ok, runRegex(j, j.solution, true).why); if (j.bug) assert.equal(runRegex(j, j.start, true).ok, false); else assert.throws(() => runRegex(j, j.start, true), /pattern first/); assert.equal(runRegex(j, 'zzz', true).ok, false); assert.doesNotThrow(() => new RegExp(j.example));
   } else if (j.skill === 'web') {
     assert.deepEqual(page(j.id, j.solution), j.goals.map(() => true)); assert.ok(page(j.id, j.start).includes(false));
   } else {
@@ -162,4 +167,24 @@ test('Linux and Git: other correct routes pass, careless ones do not', () => {
   loses('git-11', 'git merge big-redesign');
   loses('git-12', 'git switch main', 'git merge delivery');
   loses('git-1', 'rm -rf .git', 'cd ..', 'rm -r shop');
+});
+
+for (const [id, p] of Object.entries(projects)) test(`team project ${id}: every part can be done, and together they work`, async () => {
+  assert.equal(p.parts.length, 8); assert.equal(p.parts.filter(x => x.step === 1).length, 4); const codes = {};
+  for (const raw of p.parts) {
+    const j = ready(partOf(id, raw.id), codes), grade = async code => {
+      if (j.skill === 'sql') return checkSql(SQL, j, sqlSets, code); if (j.skill === 'regex') return runRegex(j, code, true);
+      if (j.skill === 'web') return { ok: webGoals(j, new JSDOM(wrap(code)).window).every(Boolean) };
+      if (call[j.skill]) return checkCode(call[j.skill], j, (j.before ?? '') + code);
+      const m = newMachine(j); for (const c of code) assert.equal(run(m, c).code, 0, c); return { ok: goalsDone(j, m).every(Boolean) };
+    };
+    const r = await grade(j.solution); assert.ok(r.ok, `${id} ${raw.id}: ${r.err ?? r.why ?? 'goals'}`);
+    let empty; try { empty = await grade(Array.isArray(j.solution) ? [] : j.start); } catch { empty = { ok: false }; } assert.ok(!empty.ok, `${id} ${raw.id} is not finished at the start`);
+    for (const k of ['title', 'brief', 'learn', 'example', 'hint']) assert.ok(j[k], `${raw.id} ${k}`); codes[raw.id] = [j.solution].flat().join('\n');
+  }
+  const made = p.finish(codes);
+  if (p.show === 'python') { const r = await grade({ skill: 'python', runs: [{ given: {}, out: '' }] }, made); assert.equal(r.err, undefined); assert.match((await call.python(made, {}, [])).out ?? '', /12 people, 2 tables, RM216/); return; }
+  const w = new JSDOM(made, { runScripts: 'dangerously' }).window, d = w.document;
+  if (id === 'kopitiam') { d.querySelector('#qty').value = 2; d.querySelector('form button').click(); assert.match(d.querySelector('#sum').textContent, /RM \d+\.00/); }
+  else assert.ok(d.querySelector('#chart').children.length >= 3 && d.querySelectorAll('#lines tr').length === 4);
 });

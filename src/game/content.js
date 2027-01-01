@@ -1,4 +1,6 @@
 import { jobs, skills } from '../jobs/index.js';
+import { mystery } from '../jobs/mystery.js';
+import { data } from '../jobs/data.js';
 // Everything that can be bought, eaten, reached or happen. Prices are in ringgit.
 export const tiers = {
   1: { name: 'Beginner', pay: 60, xp: 10, energy: 8 },
@@ -136,6 +138,8 @@ export const hats = {
   straw: { name: 'Straw hat', price: 0, from: 'arun' }, headset: { name: 'Gamer headset', price: 0, from: 'adam' }, flower: { name: 'Hibiscus flower', price: 0, from: 'mei' },
   ears: { name: 'Cat ears', price: 95 }, cowboy: { name: 'Cowboy hat', price: 130 }, wizard: { name: 'Wizard hat', price: 600 }, halo: { name: 'Halo', price: 1500 }, helm: { name: 'Knight helmet', price: 0, from: 'hana' },
   gladiator: { name: 'Gladiator helmet', price: 0, won: 1 }, laurel: { name: 'Laurel wreath', price: 0, won: 10 }, // `won` is how many duels it takes
+  detective: { name: 'Detective hat', price: 0, solve: true },
+  hardhat: { name: 'Builder helmet', price: 0, crew: 'Finish a team project at Studio Projek' }, horns: { name: 'Bug horns', price: 0, crew: 'Win 3 boss raids in the server room' }, star: { name: 'Champion’s star', price: 0, crew: 'Win the weekly tournament' },
 };
 export const EMOTE = 4; // seconds
 export const emotes = { // `free` ones are everybody's from the start
@@ -331,13 +335,25 @@ export const achievements = [
   ach('lua', 'Over the moon', 'Finish every Lua job', s => doneIn(s, 'lua') >= total('lua')),
   ach('seven', 'Speaks seven languages', 'Finish a job in all seven skills', s => ['sql', 'git', 'linux', 'python', 'js', 'web', 'lua'].every(k => doneIn(s, k))),
   ach('half', 'Halfway there', `Finish ${half} different jobs`, s => n(s.done) >= half),
-  ach('everything', 'There is nothing left to teach you', `Finish all ${jobs.length} jobs`, s => n(s.done) >= jobs.length),
+  ach('everything', 'There is nothing left to teach you', `Finish all ${jobs.length} jobs`, s => jobs.every(j => s.done[j.id])),
   ach('ts', 'Exactly my type', 'Finish every TypeScript job', s => doneIn(s, 'ts') >= total('ts')),
   ach('c', 'Close to the metal', 'Finish every C job', s => doneIn(s, 'c') >= total('c')),
   ach('regex', '^Found.it$', 'Finish every Regex job', s => doneIn(s, 'regex') >= total('regex')),
   ach('java', 'Strong coffee', 'Finish every Java job', s => doneIn(s, 'java') >= total('java')),
   ach('ten', 'Speaks ten languages', 'Finish a job in ten skills', s => Object.keys(skills).filter(k => doneIn(s, k)).length >= 10),
   ach('eleven', 'Speaks every language', 'Finish a job in every skill', s => Object.keys(skills).every(k => doneIn(s, k))),
+  ach('bug1', 'It was a semicolon', 'Fix a broken program', s => jobs.some(j => j.bug && s.done[j.id])),
+  ach('bugall', 'Bug whisperer', 'Fix every broken program', s => jobs.every(j => !j.bug || s.done[j.id])),
+  ach('clue1', 'On the case', 'Find your first clue', s => !!s.done[mystery[0].id]),
+  ach('data1', 'City life', 'Finish a job at Menara Data', s => data.some(j => s.done[j.id])),
+  ach('dataall', 'Data analyst', 'Finish every job at Menara Data', s => data.every(j => s.done[j.id])),
+  ach('wau', 'Elementary', 'Find out who took the giant wau', s => s.solved.includes('wau')),
+  ach('team1', 'Many hands', 'Finish a team project', s => s.stats.teams >= 1),
+  ach('team5', 'Dream team', 'Finish 5 team projects', s => s.stats.teams >= 5),
+  ach('raid1', 'Together we stand', 'Win a boss raid', s => s.stats.raids >= 1),
+  ach('raid10', 'Boss of the bosses', 'Win 10 boss raids', s => s.stats.raids >= 10),
+  ach('cup1', 'One try', 'Score in the weekly tournament', s => s.stats.cups >= 1),
+  ach('cupwin', 'Champion of the week', 'Win the weekly tournament', s => s.hats.includes('star')),
   ach('master1', 'Master class', 'Finish a Master job', s => s.stats.master >= 1),
   ach('master7', 'Seven masters', 'Finish a Master job in seven skills', s => Object.keys(skills).filter(k => jobs.some(j => j.skill === k && j.tier === 5 && s.done[j.id])).length >= 7),
   ach('deep', 'Down the rabbit hole', 'Finish 10 jobs in one skill', s => Object.keys(skills).some(k => doneIn(s, k) >= 10)),
@@ -434,6 +450,8 @@ export const achievementGift = 25;
 const clients = {
   'Mak Cik Rosnah': [1, 2, 1], 'Hafiz the student': [2, 0, 3], 'Uncle Lim': [0, 0, 1], 'Kak Priya': [2, 1, 4], 'The auditor from KL': [1, 0, 0], 'The bank officer': [0, 1, 0], Jo: [3, 4, 2],
   'The start-up founder': [1, 4, 4], 'Abang Din': [2, 0, 2], 'Cikgu Salmah': [1, 2, 4], 'Teacher Salmah': [1, 2, 4], 'Nurse Lina': [1, 1, 5], 'Encik Razak': [2, 0, 4],
+  'Inspector Maya': [2, 1, 0], Hakim: [1, 4, 0], 'Encik Bakar': [1, 0, 3], 'Cik Suria': [0, 1, 4], 'Pak Seman': [3, 0, 2], Nora: [1, 2, 5], Jamil: [2, 4, 1],
+  'Puan Salina': [1, 3, 4], 'Encik Farid': [2, 2, 3], 'Cik Hui Min': [0, 1, 5], Arjun: [3, 0, 2],
 };
 export function clientLook(name) { // friends keep their own face, also as "Adam the gamer"
   const [skin, hair, shirt] = clients[name] ?? []; return hair === undefined ? Object.values(friends).find(f => f.name === name.split(' the ')[0])?.look : { skin, hair, shirt };

@@ -4,6 +4,7 @@ import { hz, parse, seventh, songs, triad } from './songs.js';
 // [from Hz, to Hz, start, length, wave, loudness]; the wave 'noise' ignores pitch and filters at `from`
 const FX = {
   click: [[620, 620, 0, 0.03, 'square', 0.3]], step: [[260, 120, 0, 0.04, 'triangle', 0.25]], key: [[1500, 1200, 0, 0.015, 'square', 0.12]],
+  bus: [[90, 70, 0, 0.3, 'triangle', 0.6], [440, 440, 0.35, 0.1, 'square', 0.3], [440, 440, 0.5, 0.16, 'square', 0.3]],
   door: [[190, 260, 0, 0.09, 'triangle', 0.7], [330, 330, 0.09, 0.12, 'triangle', 0.5]], close: [[300, 180, 0, 0.09, 'triangle', 0.5]],
   buy: [[988, 988, 0, 0.07, 'square', 0.4], [1319, 1319, 0.07, 0.22, 'square', 0.4]], coin: [[1319, 1319, 0, 0.05, 'square', 0.35], [1760, 1760, 0.05, 0.15, 'square', 0.35]],
   munch: [[700, 250, 0, 0.05, 'noise', 0.6], [600, 200, 0.09, 0.05, 'noise', 0.5]], gulp: [[240, 420, 0, 0.09, 'sine', 0.7], [260, 460, 0.13, 0.09, 'sine', 0.6]],

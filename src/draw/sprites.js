@@ -35,9 +35,11 @@ export const hatArt = { // rows, then how far above the ground the first row is
   cap: [['...RRRRRR...', '..RRRRRRRR..', '..RRRRRRrrrr'], 21], glasses: [['.....RRRRRR.', '...RRRERRER.', '.....RERRER.', '.....RRRRRR.'], 16], party: [['.....YY.....', '.....RR.....', '....YYYY....', '....RRRR....', '...YYYYYY...', '...RRRRRR...'], 25],
   chef: [['..WWW.WWW...', '.WWWWWWWWWW.', '.WWWWWWWWWW.', '..WWWWWWWW..', '..WwWwWwWw..', '..WWWWWWWW..'], 25], pirate: [['....KKKK....', '...KKWWKK...', '..KKKWWKKK..', '.KKKWKKWKKK.', 'KKKKKKKKKKKK', '..YYYYYYYY..'], 25],
   space: [['...WWWWWWW..', '..WbbbbbbbW.', '.Wbb.....bW.', '.Wb.......W.', '.W........W.', '.W........W.', '.W........W.', '.W........W.', '.W........W.', '.WW......WW.', '..WWWWWWWW..'], 22], crown: [['..Y..YY..Y..', '..YY.YY.YY..', '..YYYYYYYY..', '..YRYYBYRY..'], 23],
+  hardhat: [['....YYYY....', '...YYWWYY...', '..YYYWWYYY..', '..YYYYYYYY..', '.YYYYYYYYYYY'], 23], horns: [['.R........R.', '.RR......RR.', '..RR....RR..', '..RRRRRRRR..'], 23], star: [['.....YY.....', '.....YY.....', '..YYYYYYYY..', '...YYYYYY...', '...YY..YY...'], 27],
+  detective: [['....dddd....', '...dOdOdd...', '..dOdOdOdd..', '..KKKKKKKK..', '.dddddddddd.'], 23],
   straw: [['....YYYY....', '...YYYYYY...', '...RRRRRR...', 'yYyYyYyYyYyY'], 23], headset: [['...KKKKKK...', '..K......K..', '..K.........', '.RR.........', '.RR.........', '.RR.........', '..K.........', '...KKKK.....'], 21], flower: [['..R.R.......', '.RRYRR......', '..RRR.......', '...L........'], 18],
 };
-const HATS = { R: P.red, r: P.redD, Y: P.yellow, y: P.yellowD, W: P.white, w: P.greyL, K: P.ink, E: P.white, B: P.blue, b: P.glass, L: P.leaf };
+const HATS = { d: P.woodD, O: P.wood, R: P.red, r: P.redD, Y: P.yellow, y: P.yellowD, W: P.white, w: P.greyL, K: P.ink, E: P.white, B: P.blue, b: P.glass, L: P.leaf };
 export function person(c, look, x, y, { frame = 0, flip = false, seat = false, bare = false } = {}) { // x is the middle, y is the ground; `bare` leaves out the hands for an emote
   const [T, t] = shirts[look.shirt] ?? shirts[0], hair = look.hair ?? 0;
   const pal = { S: skins[look.skin] ?? skins[1], H: '#2a1d28', V: T, K: '#23233b', E: P.ink, T: hair === 2 ? P.white : T, t: hair === 2 ? P.greyL : t, D: '#3a3f66', B: '#23233b' };
