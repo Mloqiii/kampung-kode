@@ -66,7 +66,7 @@ export class Work {
     if (this.busy || this.solved || this.web) return;
     const code = straight(this.$('#code').value), token = this.token, box = this.$('#result');
     this.busy = true;
-    const slow = setTimeout(() => { if (token === this.token) box.innerHTML = `<p class="note">${this.kind === 'python' ? 'Starting real Python. The first time takes a few seconds (about 6 MB).' : this.kind === 'ts' ? 'Starting the TypeScript checker. The first time takes a few seconds.' : this.kind === 'java' ? 'Building your Java program. The first time takes a few seconds (about 5 MB).' : this.kind === 'sql' ? 'Opening the database…' : 'Starting…'}</p>`; }, 250);
+    const slow = setTimeout(() => { if (token === this.token) box.innerHTML = `<p class="note">${this.kind === 'python' ? 'Starting real Python. The first time takes a few seconds (about 6 MB).' : this.kind === 'ts' ? 'Starting the TypeScript checker. The first time takes a few seconds.' : this.kind === 'java' ? 'Building your Java program. The first time is slow (about 5 MB), and on a phone it can take a minute.' : this.kind === 'sql' ? 'Opening the database…' : 'Starting…'}</p>`; }, 250);
     let r;
     try { r = await ask(this.kind, { job: this.ref, code, check }); } catch (e) { r = { err: e.message }; }
     clearTimeout(slow);

@@ -2,10 +2,11 @@
 const fresh = kind => kind === 'js' || kind === 'java'; // player programs could leave a mess behind, so every run gets its own worker
 const LIMIT = 5000, START = 90000; // Python is a big download on a slow line
 const pool = {};
+const MAKERS = { ts: 'tsc', java: 'javac' };
 let next = 0;
 
 export async function ask(kind, data) {
-  const maker = { ts: 'tsc', java: 'javac' }[kind]; if (!maker) return send(kind, data);
+  const maker = MAKERS[kind]; if (!maker) return send(kind, data);
   const made = await send(maker, data); // TypeScript and Java: check the types here, then run what came out
   return data ? send(kind === 'ts' ? 'js' : kind, { ...data, made }) : null;
 }
@@ -19,6 +20,7 @@ function open(kind) {
   p.worker.onmessage = ({ data: m }) => {
     const w = p.wait.get(m.id);
     if (!w) return;
+    if (m.started && Object.values(MAKERS).includes(kind)) return; // building is our work, not the player's loop, and a phone may need much longer for it
     if (m.started) { clearTimeout(w.timer); w.timer = setTimeout(() => stop('That ran for more than 5 seconds, so it was stopped. Is there a loop that never ends?'), LIMIT); return; }
     clearTimeout(w.timer); p.wait.delete(m.id);
     if (fresh(kind)) p.worker.terminate();

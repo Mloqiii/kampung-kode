@@ -56,6 +56,6 @@ self.onmessage = async ({ data: { id, kind, data, base } }) => {
     postMessage({ id, started: true });
     await new Promise(r => setTimeout(r)); // lets the message leave first, or endless code would block it and never be timed
     if (data) postMessage({ id, result: await kinds[kind](engine, data) });
-    else postMessage({ id, result: null });
+    else { if (kind === 'javac') engine('public class Main { }', {}, []); postMessage({ id, result: null }); } // the first build is the slow one, so it happens while the player still reads
   } catch (e) { postMessage({ id, error: String(e?.message ?? e) }); }
 };
