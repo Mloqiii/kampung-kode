@@ -11,6 +11,8 @@ import { jobById, jobs } from './jobs/index.js';
 import { mystery } from './jobs/mystery.js';
 import { data } from './jobs/data.js';
 import { homeDraw, places, phaseOf, preview, World } from './draw/world.js';
+import { Arrange } from './ui/arrange.js';
+import { numberLines } from './ui/lines.js';
 import { drawLiving, drawRoom, ROOM } from './draw/room.js';
 import { food, hairNames, person, shirts, skins, thing, thingSize, vehicle } from './draw/sprites.js';
 import { emote } from './draw/emotes.js';
@@ -119,6 +121,7 @@ const play = new Play($('#play'), { get state() { return state; }, do: dispatch,
 const duel = new Duel($('#duel'), { get state() { return state; }, store, do: dispatch, sound: beep, paint, closed: () => street.focus(), made: (code, on) => together.invite(code, on) });
 const together = new Together($('#visit'), $('#friends'), $('#names'), { get state() { return state; }, world, store, sound: beep, toast, closed: () => street.focus(), playing: () => playing, do: dispatch, paint, lepak, me: () => duel.me, signUp: then => duel.open(then), duel: (code, kind) => { if (kind === 'team' || kind === 'raid') { show(kind); crew.enter(code, kind); } else { show('duel'); duel.enter(code); } } });
 const crew = new Crew($('#crew'), { get state() { return state; }, sound: beep, paint, closed: () => street.focus(), made: (code, on, kind) => together.invite(code, on, kind), me: () => duel.me, signUp: then => duel.open(then), collect: me => duel.collect(me) });
+const arrange = new Arrange(panel, { get state() { return state; }, do: dispatch });
 function lepak() { if (panel.open) panel.close(); world.x = places.find(p => p.id === 'food').x; goal = null; together.table(); }
 let warned = 0;
 noPaste(document, () => { if (Date.now() - warned < 3000) return; warned = Date.now(); beep('no'); toast('<b>Type it yourself.</b> Text from outside the game cannot be pasted here.', 'bad'); });
@@ -188,7 +191,7 @@ function render() {
   if (panels[name]) {
     const at = panel.scrollTop, f = document.activeElement?.closest?.('#panel') && document.activeElement.dataset;
     const keep = panel.querySelectorAll(':scope > :is(.toasts, .meal, .level-up)'); panel.innerHTML = panels[name](state, tab, volume, arg); panel.append(...keep); paint(panel); panel.scrollTop = at;
-    if (f) ([...panel.querySelectorAll('button')].find(b => (f.act && b.dataset.act === f.act && !b.disabled) || (f.tab && b.dataset.tab === f.tab) || (f.open && b.dataset.open === f.open)) ?? panel.querySelector('.x'))?.focus();
+    if (f) ([...panel.querySelectorAll('button')].find(b => (f.act && b.dataset.act === f.act && !b.disabled) || (f.tab && b.dataset.tab === f.tab) || (f.open && b.dataset.open === f.open) || (f.pick && b.dataset.pick === f.pick) || (f.nudge && b.dataset.nudge === f.nudge)) ?? panel.querySelector('.x'))?.focus(); arrange.show();
   }
 }
 
@@ -290,6 +293,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const t = ms / 1000, dt = Math.min(0.05, t - last); last = t;
   sound.song(currentSong()); sound.rain(playing && eventOf(state) === 'rain' && !$('#work').open);
+  numberLines(document.querySelector('dialog[open] #code'));
   if ($('#work').open || $('#play').open || $('#duel').open || $('#crew').open) return together.tell(true); // nothing to see behind the desk
   const s = playing ? state : demo;
   if (playing && !panel.open && !$('#visit').open) {
@@ -301,7 +305,7 @@ function frame(ms) {
   if (playing) { const p = near(), sign = $('#sign'), text = !p ? '' : p.id === 'dig' ? 'Something shines here: press Enter or tap to dig' : p.person ? `${p.person.name}: “${p.person.lines[0]}” Press Enter or tap to talk` : `${p.name}: press Enter or tap to go in`; if (sign.textContent !== text) sign.textContent = text; sign.hidden = !text || panel.open; }
   if (panel.open && page === 'emotes' && !calm.matches) for (const c of panel.querySelectorAll('[data-art=emote]')) { const k = c.getContext('2d'); k.clearRect(0, 0, 44, 48); emoteArt(k, c.dataset.id, t % EMOTE); }
   together.drawTable(t);
-  for (const [q, draw, who] of [['#room', drawRoom, s], ['#living', drawLiving, s], ['#their-room', drawRoom, together.pals.there], ['#their-living', drawLiving, together.pals.there]]) { const room = who && $(q); if (room) { if (room.width !== ROOM[0]) [room.width, room.height] = ROOM; draw(room.getContext('2d'), who, phaseOf(s), calm.matches ? 0 : t); } }
+  const mine = arrange.see(s); for (const [q, draw, who] of [['#room', drawRoom, mine], ['#living', drawLiving, mine], ['#their-room', drawRoom, together.pals.there], ['#their-living', drawLiving, together.pals.there]]) { const room = who && $(q); if (room) { if (room.width !== ROOM[0]) [room.width, room.height] = ROOM; draw(room.getContext('2d'), who, phaseOf(s), calm.matches ? 0 : t); arrange.mark(room, s); } }
 }
 new ResizeObserver(() => { world.resize(); placeGoals(); }).observe(street);
 world.resize(); title(); requestAnimationFrame(frame);

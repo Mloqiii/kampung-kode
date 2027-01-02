@@ -463,3 +463,6 @@ export function clientLook(name) { // friends keep their own face, also as "Adam
   const [skin, hair, shirt] = clients[name] ?? []; return hair === undefined ? Object.values(friends).find(f => f.name === name.split(' the ')[0])?.look : { skin, hair, shirt };
 }
 export const clientPet = name => Object.keys(things).find(id => name === things[id].name || name.toLowerCase() === (things[id].name + ' ' + id).toLowerCase());
+
+// Where the player put the furniture: { sofa: [x, y] }. Only real things and sane numbers; the drawing knows the first places.
+export const tidySpots = v => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([id, p]) => (id === 'bed' || Object.hasOwn(things, id)) && Array.isArray(p) && p.length === 2 && p.every(n => Number.isInteger(n) && n >= -50 && n <= 250)));

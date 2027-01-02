@@ -1,5 +1,5 @@
 // Keeps the game in the browser. A save that cannot be read is put aside, never thrown away.
-import { achievements, crops, dishes, emotes, finds, fish, foods, friends, games, hats, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, vehicles } from './content.js';
+import { achievements, crops, dishes, emotes, finds, fish, foods, friends, games, hats, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, tidySpots, vehicles } from './content.js';
 import { jobById } from '../jobs/index.js';
 import { fillQuests, MAX_TICKETS, newGame, plotsOf, VERSION } from './rules.js';
 
@@ -22,7 +22,7 @@ export function clean(raw) {
     homes: list(raw.homes, homes, ['room']), vehicles: list(raw.vehicles, vehicles, ['walk']), things: list(raw.things, things),
     hats: list(raw.hats, hats, ['none']), outfits: list(raw.outfits, outfits, ['plain']), solved: list(raw.solved, { wau: 1 }), emotes: list(raw.emotes, emotes), combo: num(raw.combo, 0), tickets: num(raw.tickets, 5, MAX_TICKETS), // saves from the first version start with 5 tickets
     bag: counts(raw.bag, items), caught: counts(raw.caught, fish), grown: counts(raw.grown, crops), friends: counts(raw.friends, friends), best: counts(raw.best, games),
-    cooked: counts(raw.cooked, dishes), found: counts(raw.found, finds), prizes: (Array.isArray(raw.prizes) ? raw.prizes : []).filter(Number.isInteger).slice(-200), tower: num(raw.tower, 0, monsters.length), dug: num(raw.dug, 0), guest: num(raw.guest, 0), lepak: Number.isFinite(raw.lepak) ? num(raw.lepak, 0) : null,
+    cooked: counts(raw.cooked, dishes), found: counts(raw.found, finds), prizes: (Array.isArray(raw.prizes) ? raw.prizes : []).filter(Number.isInteger).slice(-200), tower: num(raw.tower, 0, monsters.length), dug: num(raw.dug, 0), guest: num(raw.guest, 0), spots: tidySpots(raw.spots), lepak: Number.isFinite(raw.lepak) ? num(raw.lepak, 0) : null,
     shops: Object.fromEntries(Object.entries(counts(raw.shops, shops)).map(([k, v]) => [k, Math.min(SIZE, v)])), talents: Object.fromEntries(Object.entries(counts(raw.talents, talents)).map(([k, v]) => [k, Math.min(STEPS, v)])),
     talked: marks(raw.talked), gave: marks(raw.gave),
     badges: list(raw.badges, Object.fromEntries(achievements.map(a => [a.id, 1]))) });

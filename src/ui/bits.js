@@ -5,6 +5,7 @@ import { data } from '../jobs/data.js';
 import { ending, mystery, opening, suspects } from '../jobs/mystery.js';
 import { NEED, stories, storyOf } from '../jobs/stories.js';
 import { isApp, isFull } from './full.js';
+import { arrangeBody } from './arrange.js';
 import { songs } from '../sound/songs.js';
 
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -63,7 +64,8 @@ export const panels = {
   iphone: () => head('Full screen', '', 'full') + `<div class="body"><p>This browser does not let a page fill the whole screen. On a computer, press F11. On a phone, put the game on your Home Screen, and there it opens without the browser around it:</p><ol class="rules"><li>Press the <b>Share</b> button of your browser.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open <b>Wau Code</b> from your Home Screen.</li></ol>
     <p class="note"><b>Take your game with you.</b> The game on the Home Screen may start empty. Press Save to a file here first. There, start a new game, open Settings and choose Load from a file. For playing with friends you also need your secret code.</p><div class="row"><button class="big" data-export>Save to a file</button><button data-close>Close</button></div></div>`,
   home(s, _, _v, view) {
-    const cost = homes[s.home].sleep, top = tabsOf([['home', 'Rooms', 'home'], ['home:cook', 'Kitchen', 'food']], view ? 'home:cook' : 'home');
+    const cost = homes[s.home].sleep, top = tabsOf([['home', 'Rooms', 'home'], ['home:move', 'Arrange', 'shop'], ['home:cook', 'Kitchen', 'food']], view ? 'home:' + view : 'home');
+    if (view === 'move') return head(homes[s.home].name, 'Drag your things where you want them.', 'home') + `<div class="body">${top}${arrangeBody(s)}</div>`;
     if (view) return head(homes[s.home].name, 'Cook with fish and plants from your bag. A dish is worth more than its parts.', 'home') + `<div class="body">${top}<ul class="cards">${Object.entries(dishes).map(([id, d]) => card(art('item', id), `${d.name}${s.bag[id] ? ` <small>× ${s.bag[id]}</small>` : ''}`, `<span class="needs">${Object.entries(d.needs).map(([i, k]) => `<span class="${(s.bag[i] ?? 0) >= k ? 'ok' : ''}">${art('item', i)}${items[i].name} ${Math.min(k, s.bag[i] ?? 0)}/${k}</span>`).join('')}</span>+${dishEnergy(s, id)} energy, or sells for ${rm(sellPrice(s, id))}`, `<button class="buy" ${act({ type: 'cook', id })} ${canCook(s, id) ? '' : 'disabled'}>Cook</button>${s.cooked[id] ? '' : '<span class="tag">New</span>'}`, canCook(s, id) ? 'rare' : '')).join('')}</ul></div>`;
     return head(homes[s.home].name, '', 'home') + `<div class="body">${top}<canvas id="room" role="img" aria-label="Your room"></canvas>
       <canvas id="living" role="img" aria-label="Your living room"></canvas>

@@ -184,3 +184,11 @@ dialog[open] { animation: pop .16s steps(3); }
 .visit-top { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; } .visit-top .records { flex: 1 1 260px; } .stickers { display: flex; flex-wrap: wrap; gap: .4rem; } .stickers .art-icon { vertical-align: -5px; margin-right: .3rem; } .at-table { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
 .book { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: .6rem; } .book li { display: flex; gap: .7rem; align-items: center; background: #fff2c4; padding: .6rem .8rem; } .book .art-icon { width: 36px; height: 36px; flex: none; } .book small { display: block; }
 @media (max-width: 760px) { .corner { position: fixed; left: 10px; top: calc(var(--below) + 58px); } body:has(#goals.open) .corner { display: none; } }
+/* line numbers: the copy must have the same letters, edges and width as #code */
+:root { --gut: 3.1rem; } @media (max-width: 760px) { :root { --gut: 2.1rem; } }
+#code { padding-left: var(--gut); white-space: pre-wrap; overflow-wrap: break-word; } .lines { position: absolute; overflow: hidden; pointer-events: none; font: 1rem/1.55 var(--mono); font-variant-ligatures: none; tab-size: 4; color: transparent; text-align: left; }
+.lines > div { padding: .8rem .8rem .8rem var(--gut); } .lines > div > div { position: relative; white-space: pre-wrap; overflow-wrap: break-word; } .lines > div > div::before { content: attr(data-n); position: absolute; left: calc(-1 * var(--gut)); width: calc(var(--gut) - .5rem); text-align: right; color: #9a9ad0; }
+.lines .broken { background: rgba(255, 90, 90, .22); } .lines .broken::before { color: #fff; background: #c9252f; }
+/* arranging the furniture */
+.arrange { display: grid; gap: .8rem; } .arrange canvas { touch-action: none; cursor: grab; } .arrange canvas:active { cursor: grabbing; } .picks { display: flex; flex-wrap: wrap; gap: .4rem; } .picks button { font-size: 1.1rem; } .picks [aria-pressed=true] { background: var(--yellow); }
+.mover { position: sticky; bottom: 0; display: flex; align-items: center; gap: .5rem; background: var(--tile); padding: .6rem 0; } .mover b { flex: 1; min-width: 0; } .mover [data-nudge] { min-width: 3rem; }

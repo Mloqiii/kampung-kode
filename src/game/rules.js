@@ -1,6 +1,6 @@
 // The rules of the game. No screen, storage or clock here: act(state, action) returns a new state and
 // what happened. A future server can run exactly the same code.
-import { achievementGift, achievements, crops, dishes, emotes, events, finds, fish, foods, FORGET, friends, games, hats, hearts, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, tiers, vehicles } from './content.js';
+import { achievementGift, achievements, crops, dishes, emotes, events, finds, fish, foods, FORGET, friends, games, hats, hearts, homes, items, levelOf, monsters, outfits, quests, ranks, shops, SIZE, STEPS, talents, things, tidySpots, tiers, vehicles } from './content.js';
 import { jobById, jobs, skills } from '../jobs/index.js';
 import { mystery, suspects, THIEF } from '../jobs/mystery.js';
 import { data } from '../jobs/data.js';
@@ -20,7 +20,7 @@ export function newGame({ name = 'Player', look = {}, seed = 1 } = {}) {
     homes: ['room'], home: 'room', vehicles: ['walk'], vehicle: 'walk', things: [], eaten: {}, badges: [],
     daily: null, streak: { count: 0, last: null }, combo: 0, tickets: 2, quests: [],
     hats: ['none'], hat: 'none', outfits: ['plain'], outfit: 'plain', emotes: [], garden: [], bag: {}, caught: {}, grown: {}, friends: {}, talked: {}, gave: {}, best: {},
-    talents: {}, shops: {}, cooked: {}, found: {}, tower: 0, dug: 0, prizes: [], solved: [], guest: 0, lepak: null, // the last visit that was handled, and when you had your last shared teh tarik
+    talents: {}, shops: {}, cooked: {}, found: {}, tower: 0, dug: 0, prizes: [], solved: [], guest: 0, lepak: null, spots: {}, // the last visit that was handled, and when you had your last shared teh tarik
     stats: { earned: 0, noHint: 0, hints: 0, comeback: 0, bestDay: 0, expert: 0, practice: 0, rainJobs: 0, bestStreak: 0, jobs: 0, harder: 0, daily: 0, bestCombo: 0, quests: 0, plays: 0, chats: 0, gifts: 0, sold: 0, pats: 0, casts: 0, master: 0, fights: 0, unhurt: 0, planted: 0, shopEarned: 0, homemade: 0, homeMeals: 0, teams: 0, raids: 0, cups: 0, treats: 0 } });
 }
 // Keeps three goals on the town board. A finished goal is replaced the next morning.
@@ -322,6 +322,12 @@ const actions = {
     if (p.kind === 'team') s.stats.teams++; if (p.kind === 'raid' && p.won) s.stats.raids++; if (p.kind === 'cup') s.stats.cups++;
     news.push({ type: 'duelPrize', money: p.money, xp: p.xp, item: name && p.item, name });
   },
+  // Furniture goes where you like it. `back` puts everything in its first place again.
+  place(s, { id, x, y }) {
+    if (id !== 'bed' && id !== 'desk' && !s.things.includes(id)) no('You do not have this.');
+    const spot = tidySpots({ [id]: [x, y] }); if (!spot[id]) no('It does not fit there.'); Object.assign(s.spots, spot);
+  },
+  back(s) { s.spots = {}; },
   // Teh tarik for everybody at the lepak table. The host pays, and their friends get `treated`.
   treat(s, { guests }, news) {
     if (!Number.isInteger(guests) || guests < 1 || guests > 7) no('Nobody is at the table with you.');
